@@ -215,6 +215,82 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .msg.attention{background:var(--ambre-doux);border-color:transparent}.msg.attention svg{color:var(--ambre)}
 .msg.info svg{color:var(--accent)}.msg.bon svg{color:var(--vert)}
 .pied{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+/* ---- Éditeur de geste (refonte, maquette validée) : l'aperçu à gauche, trois étapes à droite. ---- */
+.ed-grille{display:grid;grid-template-columns:minmax(340px,1fr) minmax(400px,500px);gap:20px;align-items:start}
+@media (max-width:1060px){.ed-grille{grid-template-columns:1fr}.ed-scene{position:static}.ed-ecran{width:min(100%,440px)}}
+.ed-scene{display:flex;flex-direction:column;gap:12px;position:sticky;top:0;min-width:0}
+.ed-scene .phrase{font-size:14.5px}
+.ed-ecran{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;border:1px solid var(--bord-surface);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 22%,var(--surface-pleine)),var(--surface-pleine) 62%)}
+.ed-taches{position:absolute;left:0;right:0;bottom:0;height:9%;display:flex;justify-content:center;align-items:center;gap:6px;
+  background:color-mix(in srgb,var(--surface-pleine) 80%,var(--texte) 6%);border-top:1px solid var(--ligne)}
+.ed-taches i{width:15px;height:15px;border-radius:4px;background:color-mix(in srgb,var(--texte) 22%,transparent)}
+.ed-taches i.vise{background:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
+.ed-fen{position:absolute;border-radius:7px;background:var(--surface-pleine);border:1px solid color-mix(in srgb,var(--texte) 16%,transparent);
+  box-shadow:0 10px 28px -12px rgba(0,0,0,.45);transition:left .45s var(--courbe),top .45s var(--courbe),width .45s var(--courbe),height .45s var(--courbe),opacity .3s var(--courbe)}
+.ed-fen.ed-avant{background:none;border:1.5px dashed color-mix(in srgb,var(--texte) 30%,transparent);box-shadow:none;transition:none}
+.ed-titre{height:15%;max-height:24px;border-bottom:1px solid var(--ligne);border-radius:7px 7px 0 0;background:color-mix(in srgb,var(--texte) 5%,transparent)}
+.ed-titre.vise{background:color-mix(in srgb,var(--accent) 30%,transparent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.ed-ecran.zone-bureau{box-shadow:inset 0 0 0 2px var(--accent)}
+.ed-ecran.zone-appli .ed-lignes{outline:1.5px solid var(--accent);outline-offset:2px;border-radius:4px}
+.ed-ecran.zone-partout{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 40px var(--accent-doux)}
+.ed-lignes{padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.ed-lignes i{height:5px;border-radius:3px;background:color-mix(in srgb,var(--texte) 13%,transparent)}
+.ed-doigts{position:absolute;display:flex;gap:7px;transform:translate(-50%,-50%);transition:left .55s var(--courbe),top .55s var(--courbe),gap .55s var(--courbe)}
+.ed-doigts b{width:14px;height:14px;border-radius:50%;background:rgba(255,91,69,.9);box-shadow:0 0 0 4px rgba(255,91,69,.22)}
+.ed-doigts.appui b{animation:ed-appui .5s var(--courbe)}
+@keyframes ed-appui{50%{transform:scale(.7);box-shadow:0 0 0 9px rgba(255,91,69,.12)}}
+.ed-badge{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  background:var(--surface-pleine);border:1px solid var(--bord-surface);box-shadow:0 8px 24px -12px rgba(0,0,0,.5);font-weight:600;font-size:13px;
+  animation:ed-badge .3s var(--courbe)}
+.ed-badge svg{color:var(--accent)}
+@keyframes ed-badge{from{opacity:0;transform:translate(-50%,-30%)}}
+.ed-legende{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--texte2);font-size:12px}
+.ed-legende span{display:inline-flex;align-items:center;gap:6px}
+.ed-legende i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.ed-l-zone{background:var(--accent);opacity:.7}.ed-l-doigt{background:rgba(255,91,69,.9);border-radius:50%!important}
+.ed-l-avant{border:1.5px dashed color-mix(in srgb,var(--texte) 40%,transparent)}
+.ed-etapes{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ed-etape{background:var(--surface);border:1px solid var(--bord-surface);border-radius:10px;transition:box-shadow .15s var(--courbe),border-color .15s var(--courbe)}
+.ed-etape.eclaire{box-shadow:0 0 0 2px var(--accent)}
+.ed-tete{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:none;background:none;text-align:left;border-radius:10px}
+.ed-tete:hover{background:var(--survol)}
+.ed-num{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none;background:var(--accent);color:var(--accent-texte)}
+.ed-titres{flex:1;min-width:0}
+.ed-titres b{display:block;font-size:14px}
+.ed-titres span{display:block;font-size:12.5px;color:var(--texte2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-chev{color:var(--texte2);flex:none;transition:transform .18s var(--courbe)}
+.ed-etape.ouverte .ed-chev{transform:rotate(180deg)}
+.ed-corps{display:none;flex-direction:column;gap:10px;padding:2px 14px 14px}
+.ed-etape.ouverte .ed-corps{display:flex}
+.ed-tuiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ed-tuile{display:flex;flex-direction:column;gap:7px;padding:9px;border-radius:8px;border:1px solid var(--ligne);background:var(--surface2);text-align:left;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
+.ed-tuile:hover{background:var(--survol)}
+.ed-tuile[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-doux)}
+.ed-tuile b{font-size:12.5px;font-weight:600;line-height:1.25}
+.ed-tuile small{font-size:11.5px;color:var(--texte2);line-height:1.3}
+.ed-mini{aspect-ratio:16/10;border-radius:5px;background:color-mix(in srgb,var(--texte) 6%,transparent);border:1px solid var(--ligne);position:relative;overflow:hidden}
+.ed-mini i{position:absolute;background:var(--accent);opacity:.8}
+.ed-mini i.leger{opacity:.32}
+.ed-actions .ed-tuile{flex-direction:row;align-items:center;gap:8px;padding:8px 10px}
+.ed-actions .ed-tuile svg{color:var(--texte2);flex:none}
+.ed-actions .ed-tuile[aria-pressed="true"] svg{color:var(--accent)}
+.ed-sous{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--texte2);font-weight:600;margin-top:4px}
+.ed-placer{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:10px;align-items:start}
+.ed-dispo{aspect-ratio:16/10;border-radius:8px;background:var(--surface2);border:1px solid var(--ligne);padding:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.ed-dispo.ed-quarts{grid-template-rows:1fr 1fr}
+.ed-dispo button{border:none;border-radius:4px;padding:0;background:color-mix(in srgb,var(--texte) 12%,transparent);transition:background-color .12s var(--courbe)}
+.ed-dispo button:hover{background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.ed-dispo button[aria-pressed="true"]{background:var(--accent)}
+.ed-dispo-nom{font-size:11.5px;color:var(--texte2);text-align:center;margin-top:5px}
+.ed-liste{display:flex;flex-direction:column;gap:2px}
+.ed-liste .option{padding:6px 8px}
+.ed-reglette{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--texte2)}
+.ed-reglette input{flex:1;accent-color:var(--accent)}
+.ed-reglette output{min-width:44px;text-align:right;font-weight:600;color:var(--texte);font-variant-numeric:tabular-nums}
+#vue-editeur .mvts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#vue-editeur .pied{margin-top:4px}
+@media (prefers-reduced-motion:reduce){.ed-fen,.ed-doigts{transition:none}.ed-doigts.appui b,.ed-badge{animation:none}}
 .pied .gauche{margin-right:auto}
 /* Général : trois groupes à titre fin, chacun sur une surface. */
 .groupe-reglages{display:flex;flex-direction:column;gap:8px}
@@ -430,45 +506,71 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
 
   <!-- Nouveau geste / modifier -->
   <section class="vue" id="vue-editeur" aria-label="Éditeur de geste" hidden>
-    <div class="phrase" id="phrase" aria-live="polite"></div>
-    <div class="colonnes">
-      <div class="carte colonne" id="col-ou" tabindex="-1">
-        <h2><span class="num">1</span>Où</h2>
-        <div id="f-zones" role="group" aria-label="Zone" style="display:flex;flex-direction:column;gap:2px"></div>
-        <label class="champ" for="f-appli">Application</label>
-        <select id="f-appli"></select>
-        <input type="text" id="f-appli-autre" placeholder="outlook.exe" aria-label="Nom du programme" hidden>
-      </div>
-      <div class="carte colonne" id="col-geste" tabindex="-1">
-        <h2><span class="num">2</span>Geste</h2>
-        <div class="pave" id="pave-editeur"><div class="pave-dessin"><svg id="pave" viewBox="0 0 240 150" role="img" aria-label="Schéma du geste sur le pavé tactile"></svg><svg class="pave-direct" viewBox="0 0 240 150" aria-hidden="true"></svg></div><div class="ecoute" id="ecoute" aria-live="polite"><i></i><span></span></div></div>
-        <label class="champ">Doigts</label>
-        <div class="segments" role="group" aria-label="Nombre de doigts" id="f-doigts"></div>
-        <label class="champ">Mouvement</label>
-        <div class="mvts" role="group" aria-label="Mouvement" id="f-mvts"></div>
-      </div>
-      <div class="carte colonne" id="col-action" tabindex="-1">
-        <h2><span class="num">3</span>Action</h2>
-        <div id="f-actions" role="group" aria-label="Action" style="display:flex;flex-direction:column;gap:2px"></div>
-        <div id="f-touches" hidden>
-          <label class="champ" for="f-touches-texte">Touches : cliquez puis appuyez sur la combinaison, ou écrivez-la</label>
-          <input type="text" class="mono" id="f-touches-texte" placeholder="Ctrl+Maj+T" autocomplete="off" spellcheck="false">
+    <!-- Refonte (maquette validée) : à gauche, ce que fera le geste, en image ; à droite, trois étapes dont
+         une seule est ouverte. Les identifiants d'avant restent (capture, pavé miroir, champs, boutons). -->
+    <div class="ed-grille">
+      <div class="ed-scene">
+        <div class="phrase" id="phrase" aria-live="polite"></div>
+        <div class="ed-ecran" id="ed-ecran" aria-hidden="true">
+          <div class="ed-fen ed-avant" id="ed-avant"></div>
+          <div class="ed-fen" id="ed-fen"><div class="ed-titre" id="ed-titre"></div><div class="ed-lignes"><i style="width:70%"></i><i style="width:52%"></i><i style="width:82%"></i><i style="width:40%"></i></div></div>
+          <div class="ed-badge" id="ed-badge" hidden></div>
+          <div class="ed-doigts" id="ed-doigts"></div>
+          <div class="ed-taches"><i></i><i></i><i id="ed-bouton"></i><i></i><i></i></div>
         </div>
-        <div id="f-lancer" hidden>
-          <label class="champ" for="f-lancer-texte">Programme, document ou adresse web</label>
-          <input type="text" class="mono" id="f-lancer-texte" placeholder="notepad.exe" autocomplete="off" spellcheck="false">
+        <div class="ed-legende"><span><i class="ed-l-zone"></i>Où le geste commence</span><span><i class="ed-l-doigt"></i>Vos doigts</span><span><i class="ed-l-avant"></i>Avant le geste</span></div>
+        <div class="messages" id="messages"></div>
+      </div>
+      <div class="ed-etapes">
+        <div class="ed-etape" id="col-ou" tabindex="-1">
+          <button type="button" class="ed-tete" data-etape="ou" aria-expanded="false"><span class="ed-num">1</span><span class="ed-titres"><b>Où</b><span id="r-ou"></span></span><svg class="ed-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9L12 15L18 9"/></svg></button>
+          <div class="ed-corps">
+            <div class="ed-tuiles" id="f-zones" role="group" aria-label="Zone"></div>
+            <label class="champ" for="f-appli">Application</label>
+            <select id="f-appli"></select>
+            <input type="text" id="f-appli-autre" placeholder="outlook.exe" aria-label="Nom du programme" hidden>
+          </div>
         </div>
-        <div id="f-retrecir" hidden>
-          <label class="champ" for="f-retrecir-largeur">Largeur de la fenêtre rétrécie</label>
-          <select id="f-retrecir-largeur"><option value="50">50 % de l'écran</option><option value="60" selected>60 % de l'écran</option><option value="70">70 % de l'écran</option><option value="80">80 % de l'écran</option></select>
+        <div class="ed-etape" id="col-geste" tabindex="-1">
+          <button type="button" class="ed-tete" data-etape="geste" aria-expanded="false"><span class="ed-num">2</span><span class="ed-titres"><b>Geste</b><span id="r-geste"></span></span><svg class="ed-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9L12 15L18 9"/></svg></button>
+          <div class="ed-corps">
+            <div class="pave" id="pave-editeur"><div class="pave-dessin"><svg id="pave" viewBox="0 0 240 150" role="img" aria-label="Schéma du geste sur le pavé tactile"></svg><svg class="pave-direct" viewBox="0 0 240 150" aria-hidden="true"></svg></div><div class="ecoute" id="ecoute" aria-live="polite"><i></i><span></span></div></div>
+            <div class="segments" role="group" aria-label="Nombre de doigts" id="f-doigts"></div>
+            <div class="mvts" role="group" aria-label="Mouvement" id="f-mvts"></div>
+          </div>
+        </div>
+        <div class="ed-etape" id="col-action" tabindex="-1">
+          <button type="button" class="ed-tete" data-etape="action" aria-expanded="false"><span class="ed-num">3</span><span class="ed-titres"><b>Action</b><span id="r-action"></span></span><svg class="ed-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9L12 15L18 9"/></svg></button>
+          <div class="ed-corps">
+            <div class="ed-sous">Placer la fenêtre</div>
+            <div class="ed-placer">
+              <div><div class="ed-dispo" id="f-moities" role="group" aria-label="Moitiés d'écran"></div><div class="ed-dispo-nom">Moitiés</div></div>
+              <div><div class="ed-dispo ed-quarts" id="f-quarts" role="group" aria-label="Quarts d'écran"></div><div class="ed-dispo-nom">Quarts</div></div>
+              <div class="ed-liste" id="f-placer" role="group" aria-label="Taille"></div>
+            </div>
+            <div id="f-retrecir" class="ed-reglette" hidden>
+              <label for="f-retrecir-largeur">Largeur</label>
+              <input type="range" id="f-retrecir-largeur" min="40" max="90" step="5" value="60">
+              <output id="f-retrecir-valeur" for="f-retrecir-largeur">60 %</output>
+            </div>
+            <div class="ed-sous">Autres actions</div>
+            <div class="ed-tuiles ed-actions" id="f-actions" role="group" aria-label="Autres actions"></div>
+            <div id="f-touches" hidden>
+              <label class="champ" for="f-touches-texte">Touches : cliquez puis appuyez sur la combinaison, ou écrivez-la</label>
+              <input type="text" class="mono" id="f-touches-texte" placeholder="Ctrl+Maj+T" autocomplete="off" spellcheck="false">
+            </div>
+            <div id="f-lancer" hidden>
+              <label class="champ" for="f-lancer-texte">Programme, document ou adresse web</label>
+              <input type="text" class="mono" id="f-lancer-texte" placeholder="notepad.exe" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+        </div>
+        <div class="pied">
+          <button type="button" class="btn danger gauche" id="b-supprimer" hidden>Supprimer</button>
+          <button type="button" class="btn" id="b-annuler">Annuler</button>
+          <button type="button" class="btn prim" id="b-enregistrer">Enregistrer</button>
         </div>
       </div>
-    </div>
-    <div class="messages" id="messages"></div>
-    <div class="pied">
-      <button type="button" class="btn danger gauche" id="b-supprimer" hidden>Supprimer</button>
-      <button type="button" class="btn" id="b-annuler">Annuler</button>
-      <button type="button" class="btn prim" id="b-enregistrer">Enregistrer</button>
     </div>
   </section>
 
@@ -936,7 +1038,10 @@ function ouvrirEditeur(index) {
   $("b-supprimer").hidden = !r; desarmer($("b-supprimer"));
   $("f-touches-texte").value = l.action === "touches" ? l.valeur : "";
   $("f-lancer-texte").value = l.action === "lancer" ? l.valeur : "";
-  $("f-retrecir-largeur").value = l.action === "retrecir" && ["50", "60", "70", "80"].includes(String(l.valeur)) ? String(l.valeur) : "60";
+  const largeur = Number(l.valeur);  // la réglette va de 40 à 90 % ; 60 par défaut
+  $("f-retrecir-largeur").value = l.action === "retrecir" && largeur >= 40 && largeur <= 90 ? String(Math.round(largeur / 5) * 5) : "60";
+  apercuCle = "";
+  etapeOuverte = null; ouvrirEtape(r ? "action" : "ou", false);
   envoyer({ t: "applications" });
   montrer("editeur");
   afficherEditeur();
@@ -952,8 +1057,9 @@ function majZoneCapture() {
   // Pendant l'accueil, toute la page capte : un novice n'a pas à viser un encadré.
   let r;
   if (accueil && !$("vue-accueil").hidden) r = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-  else if (edition && !$("vue-editeur").hidden) r = $("col-geste").getBoundingClientRect();
+  else if (edition && !$("vue-editeur").hidden && etapeOuverte === "geste") r = $("col-geste").getBoundingClientRect();  // étape « Geste » ouverte seulement
   else if (macro && macro.ecran === 4 && !$("vue-macro").hidden && $("macro-geste")) r = $("macro-geste").getBoundingClientRect();
+  else if (edition && !$("vue-editeur").hidden) { if (zoneEnvoyee) finCapture(); return; }  // « Geste » refermée : plus de capture
   else return;
   const x = Math.max(0, r.left), y = Math.max(0, r.top), x2 = Math.min(innerWidth, r.right), y2 = Math.min(innerHeight, r.bottom);
   const z = { t: "capture", actif: true, x: Math.round(x), y: Math.round(y), l: Math.max(0, Math.round(x2 - x)), h: Math.max(0, Math.round(y2 - y)), echelle: devicePixelRatio };
@@ -1101,30 +1207,123 @@ function dessinerPave(e, cible = "pave") {  // schéma filaire : grille, points 
   }
   $(cible).innerHTML = h;  // construit ici, sans aucune donnée venant du fichier
 }
+// ---- Éditeur (refonte) : sélecteurs visuels, étapes en accordéon, aperçu animé ---------------------
+// Une seule étape ouverte. Pour un nouveau geste, choisir avance à l'étape suivante ; pour un geste existant,
+// rien ne bouge tout seul. La capture du pavé ne vaut que l'étape « Geste » ouverte.
+let etapeOuverte = "ou";
+const ETAPES_ED = { ou: "col-ou", geste: "col-geste", action: "col-action" };
+function ouvrirEtape(id, defiler = true) {
+  etapeOuverte = etapeOuverte === id && !defiler ? null : id;
+  for (const [k, col] of Object.entries(ETAPES_ED)) {
+    $(col).classList.toggle("ouverte", etapeOuverte === k);
+    $(col).querySelector(".ed-tete").setAttribute("aria-expanded", String(etapeOuverte === k));
+  }
+  if (etapeOuverte && defiler) $(ETAPES_ED[etapeOuverte]).scrollIntoView({ block: "nearest" });
+  requestAnimationFrame(majZoneCapture);
+}
+function avancer(suivante) { if (edition && !edition.origine) ouvrirEtape(suivante); }
+// Les zones en miniature : la partie de l'écran où le geste commence.
+const MINI_ZONE = {
+  "barre-de-titre": [[14, 18, 72, 62, 1], [14, 18, 72, 13]], "haut-du-plein-ecran": [[0, 0, 100, 100, 1], [0, 0, 100, 10]],
+  "barre-des-taches": [[0, 85, 100, 15]], bureau: [[0, 0, 100, 85, 1], [60, 20, 26, 40]], application: [[14, 18, 72, 62]], partout: [[0, 0, 100, 100]] };
+function miniZone(id) {
+  return el("div", { class: "ed-mini", "aria-hidden": "true" }, ...(MINI_ZONE[id] || []).map(([x, y, w, h, leger]) =>
+    el("i", { class: leger ? "leger" : false, style: `left:${x}%;top:${y}%;width:${w}%;height:${h}%` })));
+}
+const MOITIES = ["moitie-gauche", "moitie-droite"], QUARTS = ["haut-gauche", "haut-droite", "bas-gauche", "bas-droite"];
+const TAILLES = ["agrandir-ou-taille-d-avant", "centrer", "retrecir"];
+const AUTRES_ACTIONS = ["reduire", "plein-ecran", "sortir-plein-ecran", "fermer", "forcer-fermeture", "ouvrir-depuis-la-barre", "touches", "lancer", "rien"];
+function choisirAction(id) { if (!edition) return; edition.action = id; afficherEditeur(); if (id !== "touches" && id !== "lancer" && id !== "retrecir") avancer(null); }
+function dessinerChoixEditeur(e) {
+  $("f-zones").replaceChildren(...ZONES.map((z) => el("button", { type: "button", class: "ed-tuile", "aria-pressed": String(e.zone === z.id), title: z.aide,
+    onclick: () => { e.zone = z.id; afficherEditeur(); avancer("geste"); } }, miniZone(z.id), el("b", { texte: z.nom }))));
+  const caseDispo = (id) => el("button", { type: "button", "aria-pressed": String(e.action === id), title: ACTION[id].nom, "aria-label": ACTION[id].nom, onclick: () => choisirAction(id) });
+  $("f-moities").replaceChildren(...MOITIES.map(caseDispo));
+  $("f-quarts").replaceChildren(...QUARTS.map(caseDispo));
+  const nomCourt = { "agrandir-ou-taille-d-avant": "Agrandir" };  // la colonne est étroite ; le nom complet en infobulle
+  $("f-placer").replaceChildren(...TAILLES.map((id) => { const b = option(e.action === id, [ic(ACTION[id].ic), el("span", { texte: nomCourt[id] || ACTION[id].nom })], () => choisirAction(id)); b.title = ACTION[id].nom; return b; }));
+  $("f-actions").replaceChildren(...AUTRES_ACTIONS.map((id) => el("button", { type: "button", class: "ed-tuile", "aria-pressed": String(e.action === id), onclick: () => choisirAction(id) },
+    ic(ACTION[id].ic, true), el("b", { texte: ACTION[id].nom }))));
+  $("f-retrecir-valeur").textContent = $("f-retrecir-largeur").value + " %";
+}
+// L'aperçu : la fenêtre « avant » en pointillés, les doigts qui font le geste, puis la fenêtre à sa place.
+const POS_APERCU = { "moitie-gauche": [0, 0, 50, 91], "moitie-droite": [50, 0, 50, 91], "haut-gauche": [0, 0, 50, 45.5], "haut-droite": [50, 0, 50, 45.5],
+  "bas-gauche": [0, 45.5, 50, 45.5], "bas-droite": [50, 45.5, 50, 45.5], "agrandir-ou-taille-d-avant": [0, 0, 100, 91], centrer: [26, 18, 48, 55], "plein-ecran": [0, 0, 100, 100],
+  "sortir-plein-ecran": [20, 14, 48, 56], reduire: [46, 92, 8, 5], "ouvrir-depuis-la-barre": [24, 12, 50, 60] };
+let apercuCle = "", apercuMinuteurs = [];
+function placerApercu(n, r) { const [x, y, w, h] = r; Object.assign(n.style, { left: x + "%", top: y + "%", width: w + "%", height: h + "%" }); }
+function apercu(e) {
+  const cle = [e.zone, e.doigts, e.mvt, e.action, $("f-retrecir-largeur").value, e.valeur].join("|");
+  if (cle === apercuCle) return;
+  apercuCle = cle; rejouerApercu();
+}
+function rejouerApercu() {
+  apercuMinuteurs.forEach(clearTimeout); apercuMinuteurs = [];
+  const e = edition; if (!e || $("vue-editeur").hidden) return;
+  const ecran = $("ed-ecran"), fen = $("ed-fen"), avant = $("ed-avant"), d = $("ed-doigts"), badge = $("ed-badge");
+  const plein = e.zone === "haut-du-plein-ecran" || e.action === "sortir-plein-ecran";
+  const depart = plein ? [0, 0, 100, 100] : e.action === "centrer" ? [6, 8, 48, 56] : e.action === "ouvrir-depuis-la-barre" ? [46, 92, 8, 5] : [20, 14, 48, 56];
+  ecran.className = "ed-ecran" + ({ bureau: " zone-bureau", application: " zone-appli", partout: " zone-partout" }[e.zone] || "");
+  $("ed-titre").classList.toggle("vise", e.zone === "barre-de-titre" || e.zone === "haut-du-plein-ecran");
+  $("ed-bouton").className = e.zone === "barre-des-taches" ? "vise" : "";
+  fen.style.transition = "none"; placerApercu(fen, depart); fen.style.opacity = e.action === "ouvrir-depuis-la-barre" ? "0" : "1";
+  placerApercu(avant, depart); avant.hidden = e.action === "ouvrir-depuis-la-barre"; badge.hidden = true;
+  void fen.offsetWidth; fen.style.transition = "";
+  // Où se posent les doigts, et comment ils bougent.
+  const pos = e.zone === "barre-des-taches" ? [50, 95.5] : e.zone === "bureau" ? [80, 72] : e.zone === "haut-du-plein-ecran" ? [50, 4]
+    : e.zone === "application" || e.zone === "partout" ? [depart[0] + depart[2] / 2, depart[1] + depart[3] / 2] : [depart[0] + depart[2] / 2, depart[1] + 4];
+  d.replaceChildren(...Array.from({ length: e.doigts }, () => el("b")));
+  d.className = "ed-doigts"; d.style.transition = "none"; d.style.left = pos[0] + "%"; d.style.top = pos[1] + "%"; d.style.gap = e.mvt === "ecarter" ? "3px" : e.mvt.startsWith("pincer") ? "20px" : "7px";
+  void d.offsetWidth; d.style.transition = "";
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const apres = (ms, f) => apercuMinuteurs.push(setTimeout(f, reduit ? 0 : ms));
+  apres(450, () => {
+    const v = { "glisser-haut": [0, -13], "glisser-bas": [0, 13], "glisser-gauche": [-15, 0], "glisser-droite": [15, 0] }[e.mvt];
+    if (v) { d.style.left = pos[0] + v[0] + "%"; d.style.top = pos[1] + v[1] + "%"; }
+    else if (e.mvt === "ecarter") d.style.gap = "22px";
+    else if (e.mvt.startsWith("pincer")) d.style.gap = "2px";
+    else d.classList.add("appui");
+    if (e.mvt === "pincer-2e-cran") apres(380, () => { d.style.gap = "10px"; apres(220, () => { d.style.gap = "0px"; }); });
+  });
+  apres(e.mvt === "toucher-long" ? 1250 : e.mvt === "pincer-2e-cran" ? 1300 : 1050, () => {
+    const a = e.action;
+    if (a === "retrecir") { const w = Number($("f-retrecir-largeur").value); placerApercu(fen, [(100 - w) / 2, 7, w, 77]); }
+    else if (POS_APERCU[a]) { placerApercu(fen, POS_APERCU[a]); fen.style.opacity = a === "reduire" ? "0" : "1"; }
+    else if (a === "fermer" || a === "forcer-fermeture") fen.style.opacity = "0.08";
+    else {  // touches, programme, macro, rien : la fenêtre ne bouge pas, une étiquette dit ce qui part
+      const t = a === "touches" ? (e.valeur ? texteTouches(e.valeur).join(" + ") : "Touches") : a === "lancer" ? (e.valeur ? "Ouvrir " + e.valeur : "Ouvrir…")
+        : (ACTION[a] || { nom: a }).nom;
+      badge.replaceChildren(ic((ACTION[a] || { ic: "rien" }).ic, true), el("span", { texte: t.length > 36 ? t.slice(0, 35) + "…" : t }));
+      badge.hidden = false;
+    }
+    if (!reduit) apres(2300, rejouerApercu);
+  });
+}
 function afficherEditeur() {
   const e = edition; if (!e) return;
-  $("f-zones").replaceChildren(...ZONES.map((z) => option(e.zone === z.id, [ic(z.ic), el("span", {}, el("b", { texte: z.nom }), el("small", { texte: z.aide }))], () => { e.zone = z.id; afficherEditeur(); })));
   const s = $("f-appli"), liste = [...new Set([...apps, e.app].filter(Boolean))].sort((a, b) => nomAppli(a).localeCompare(nomAppli(b)));
   s.replaceChildren(el("option", { value: "", texte: "Toutes les applications" }), ...liste.map((a) => el("option", { value: a, texte: nomAppli(a) + "  ·  " + a })), el("option", { value: "*", texte: "Autre programme…" }));
   s.value = e.appAutre ? "*" : e.app; $("f-appli-autre").hidden = !e.appAutre;
   $("f-doigts").replaceChildren(...[2, 3, 4, 5].map((n) => el("button", { type: "button", "aria-pressed": String(e.doigts === n), "aria-label": n + " doigts", texte: String(n), onclick: () => { e.doigts = n; afficherEditeur(); } })));
-  $("f-mvts").replaceChildren(...MVTS.map(([id, nom]) => option(e.mvt === id, [icGeste(e.doigts, id), el("span", { texte: nom })], () => { e.mvt = id; afficherEditeur(); })));
-  const acts = [];
-  for (const a of ACTIONS) { if (a.id === "macro") continue;  // une macro se crée avec l'assistant
-    if (a.groupe) acts.push(el("div", { class: "groupe-titre", texte: a.groupe })); acts.push(option(e.action === a.id, [ic(a.ic), el("span", { texte: a.nom })], () => { e.action = a.id; afficherEditeur(); })); }
-  $("f-actions").replaceChildren(...acts);
+  $("f-mvts").replaceChildren(...MVTS.map(([id, nom]) => option(e.mvt === id, [icGeste(e.doigts, id), el("span", { texte: nom })], () => { e.mvt = id; afficherEditeur(); avancer("action"); })));
   $("f-touches").hidden = e.action !== "touches"; $("f-lancer").hidden = e.action !== "lancer"; $("f-retrecir").hidden = e.action !== "retrecir";
   e.valeur = e.action === "touches" ? $("f-touches-texte").value.trim() : e.action === "lancer" ? $("f-lancer-texte").value.trim()
     : e.action === "retrecir" && $("f-retrecir-largeur").value !== "60" ? $("f-retrecir-largeur").value : "";
+  dessinerChoixEditeur(e);
   dessinerPave(e);
   majEcoute();
-  // La phrase : chaque morceau ramène à sa colonne.
+  // La phrase : chaque morceau ouvre son étape.
   const ou = (ZONE[e.zone] || { nom: e.zone }).nom.toLowerCase() + (e.app ? " · " + nomAppli(e.app) : "");
   const act = e.action === "touches" ? (e.valeur ? "envoyer " + texteTouches(e.valeur).join(" + ") : "envoyer des touches")
     : e.action === "lancer" ? "ouvrir " + (e.valeur || "…") : (ACTION[e.action] || { nom: "" }).nom.toLowerCase();
-  const jeton = (texte, col) => el("button", { type: "button", class: "jeton", texte, onclick: () => eclairer(col) });
-  $("phrase").replaceChildren(el("span", { class: "mot", texte: "Sur" }), jeton(ou, "col-ou"), el("span", { class: "mot", texte: "quand je fais" }),
-    jeton(texteGeste(e).replace(/^./, (c) => c.toLowerCase()), "col-geste"), el("span", { class: "mot", texte: "alors" }), jeton(act, "col-action"));
+  const jeton = (texte, etape) => el("button", { type: "button", class: "jeton", texte, onclick: () => ouvrirEtape(etape) });
+  $("phrase").replaceChildren(el("span", { class: "mot", texte: "Sur" }), jeton(ou, "ou"), el("span", { class: "mot", texte: "quand je fais" }),
+    jeton(texteGeste(e).replace(/^./, (c) => c.toLowerCase()), "geste"), el("span", { class: "mot", texte: "alors" }), jeton(act, "action"));
+  // Les résumés des étapes fermées, et l'aperçu.
+  $("r-ou").textContent = (ZONE[e.zone] || { nom: e.zone }).nom + (e.app ? " · " + nomAppli(e.app) : "");
+  $("r-geste").textContent = texteGeste(e);
+  $("r-action").textContent = act.replace(/^./, (c) => c.toUpperCase());
+  apercu(e);
   // Les messages : les mêmes règles que l'agent, et ce que le geste remplacera.
   const msgs = [], autres = (doc.regles || []).map((r) => [lire(r), JSON.stringify(r)]).filter(([l, j]) => j !== e.origine && l.actif);
   let bloque = false;
@@ -1304,6 +1503,7 @@ function recevoirGeste(g) {
   edition.vu = true; e.classList.add("vu");
   miroirEditeur.resultat(true);  // reconnu : les doigts passent au vert
   e.lastElementChild.textContent = "Reconnu : " + texteGeste(edition).toLowerCase();
+  if (!edition.origine) setTimeout(() => avancer("action"), 900);  // nouveau geste : on laisse voir le vert, puis l'action
   afficherEditeur();
 }
 // ---- Accueil : une minute pour essayer les gestes -------------------------------------------------------
@@ -1798,7 +1998,8 @@ $("f-appli").addEventListener("change", (ev) => {
 });
 $("f-appli-autre").addEventListener("input", (ev) => { edition.app = programme(ev.target.value); afficherEditeur(); $("f-appli-autre").focus(); });
 for (const id of ["f-touches-texte", "f-lancer-texte"]) $(id).addEventListener("input", () => afficherEditeur());
-$("f-retrecir-largeur").addEventListener("change", () => afficherEditeur());
+$("f-retrecir-largeur").addEventListener("input", () => afficherEditeur());
+document.querySelectorAll(".ed-tete").forEach((b) => b.addEventListener("click", () => ouvrirEtape(b.dataset.etape, false)));
 const NOMS_TOUCHES = { Enter: "Entrée", Escape: "Échap", " ": "Espace", Backspace: "Retour", Delete: "Suppr", Insert: "Inser", Home: "Début", End: "Fin",
   PageUp: "Page-haut", PageDown: "Page-bas", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite", PrintScreen: "Impr-écran" };
 $("f-touches-texte").addEventListener("keydown", (ev) => {  // la combinaison appuyée s'écrit d'elle-même
