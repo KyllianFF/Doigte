@@ -18,7 +18,7 @@
   --ombre:0 1px 2px rgba(17,19,24,.05);--ombre-barre:0 1px 0 var(--ligne),0 6px 14px -10px rgba(17,19,24,.22);
   --lueur-bleue:rgba(37,99,235,.22);--lueur-verte:rgba(22,163,74,.24);
   --mono:"Cascadia Code","Cascadia Mono","JetBrains Mono",Consolas,monospace;
-  --courbe:cubic-bezier(.2,0,0,1);
+  --courbe:cubic-bezier(.2,0,0,1);--h-titre:28px;
 }
 @media (prefers-color-scheme: dark){:root{
   --shell:#08090C;--fond:#0D0F14;--surface:#161920;--surface2:#1A1E26;--surface-pleine:#1E222B;
@@ -61,7 +61,20 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--bord-fort);border:4px solid transparent;border-radius:8px;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background-color:var(--texte2)}
-.app{display:flex;height:100vh;overflow:hidden}
+.app{display:flex;height:calc(100vh - var(--h-titre));overflow:hidden}
+.titre-fen{height:var(--h-titre);display:flex;align-items:center;justify-content:space-between;padding-left:16px;font-size:12px;color:var(--texte2);
+  user-select:none;app-region:drag;-webkit-app-region:drag}
+.titre-fen-boutons{display:flex;height:100%;app-region:no-drag;-webkit-app-region:no-drag}
+.titre-fen-boutons button{width:46px;height:100%;border:none;border-radius:0;padding:0;background:transparent;color:var(--texte);display:grid;place-items:center;transition:background-color .1s var(--courbe),color .1s var(--courbe)}
+.titre-fen-boutons button:hover{background:var(--survol)}
+.titre-fen-boutons button:active{background:var(--appui)}
+.titre-fen-boutons .fermer:hover{background:#C42B1C;color:#FFFFFF}
+.titre-fen-boutons .fermer:active{background:#B3271A;color:#FFFFFF}
+body.inactif .titre-fen,body.inactif .titre-fen-boutons button:not(:hover){color:color-mix(in srgb,var(--texte) 42%,transparent)}
+body.mode-barre .titre-fen{display:none}
+/* La barre d'enregistrement n'a plus de légende Windows : on la déplace par son fond. */
+.barre-enr{app-region:drag;-webkit-app-region:drag}
+.barre-enr button,.barre-enr input{app-region:no-drag;-webkit-app-region:no-drag}
 .cadre-app{flex:1;min-width:0;display:flex;flex-direction:column;height:100%}
 #bandeau-fichier:empty{display:none}
 /* Le plan de contenu : opaque, coin arrondi en haut à gauche, posé sur le shell. */
@@ -463,6 +476,15 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
 </style>
 </head>
 <body>
+<!-- Barre de titre de la fenêtre (retour d'essai) : celle de Windows est retirée ; celle-ci suit les couleurs
+     de l'interface, se déplace comme l'autre (app-region) et ne garde que Réduire et Fermer : la fenêtre ne s'agrandit pas. -->
+<div class="titre-fen" id="titre-fen">
+  <span class="titre-fen-nom">Doigté · Réglages</span>
+  <div class="titre-fen-boutons">
+    <button type="button" id="b-fen-reduire" aria-label="Réduire" title="Réduire"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5H10" stroke="currentColor" stroke-width="1"/></svg></button>
+    <button type="button" id="b-fen-fermer" class="fermer" aria-label="Fermer" title="Fermer"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5" stroke="currentColor" stroke-width="1"/></svg></button>
+  </div>
+</div>
 <div class="app">
 <aside>
   <div class="marque"><span id="logo" aria-hidden="true"></span><div><b>Doigté</b><span class="v">v0.1 · Gestes au pavé</span></div></div>
@@ -1487,6 +1509,7 @@ function recevoir(m) {
     else if (m.etat === "erreur") annoncer("Mise à jour : " + m.erreur + ".", true);
     envoyer({ t: "etat" });
   }
+  else if (m.t === "actif") document.body.classList.toggle("inactif", !m.oui);  // fenêtre active ou non : la barre de titre suit
   else if (m.t === "statistiques") recevoirStatistiques(m.texte);
   else if (m.t === "copie") recevoirCopie(!!m.ok);
   else if (m.t === "aller-maj") { montrer("general"); $("ligne-maj").scrollIntoView({ block: "center" }); $("b-maj-installer").hidden ? $("b-maj-chercher").focus() : $("b-maj-installer").focus(); }
@@ -2013,6 +2036,8 @@ $("f-touches-texte").addEventListener("keydown", (ev) => {  // la combinaison ap
 });
 $("s-forcer").addEventListener("click", () => { if (!doc) return; const r = reglages(), on = r.forcer_fermeture !== false; r.forcer_fermeture = !on; enregistrer(on ? "Le double pincement fermera normalement." : "Le double pincement peut de nouveau forcer la fermeture."); afficherGeneral(); });
 $("s-demarrage").addEventListener("click", () => envoyer({ t: "demarrage", actif: !etat.demarrage }));
+$("b-fen-reduire").addEventListener("click", () => envoyer({ t: "fenetre", quoi: "reduire" }));
+$("b-fen-fermer").addEventListener("click", () => envoyer({ t: "fenetre", quoi: "fermer" }));
 $("s-maj-auto").addEventListener("click", () => {
   const oui = !etat.majAuto; envoyer({ t: "maj-auto", actif: oui });
   annoncer(oui ? "Les mises à jour signées s'installeront seules, après 2 minutes d'inactivité." : "Les mises à jour seront seulement proposées.");

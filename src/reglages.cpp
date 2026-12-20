@@ -11,6 +11,7 @@
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <windowsx.h>  // GET_X_LPARAM : la bande de redimensionnement du haut
 #include <wrl.h>
 
 #include <algorithm>
@@ -51,6 +52,12 @@ bool g_pageChargee = false;
 bool g_pagePrete = false;      // la page a demandé ses données : elle reçoit les messages
 bool g_mica = false;           // Mica Alt actif derrière le shell (voir appliquerTheme)
 bool g_modeBarre = false;      // assistant de macros : la fenêtre réduite à une barre d'enregistrement
+constexpr int LARGEUR_MAX = 1280, HAUTEUR_MAX = 900;  // en pixels à 100 % : au-delà, la page flotterait dans le vide
+// La bande du haut, hors de la vue, qui garde le redimensionnement par le haut (pas en barre d'enregistrement).
+int bordHaut(HWND h) { return g_modeBarre ? 0 : MulDiv(5, int(GetDpiForWindow(h)), 96); }
+// Sans WS_CAPTION : avec Mica, le cadre étendu à toute la fenêtre ferait dessiner par Windows ses propres boutons
+// (dont « Agrandir », grisé) par-dessus ceux de la page. On garde le bord redimensionnable, le menu système, Réduire.
+constexpr DWORD STYLE_FENETRE = (WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX & ~WS_CAPTION) | WS_CLIPCHILDREN;
 RECT g_rectAvantBarre{};       // et sa place d'avant
 std::string g_essaiEnAttente;  // la règle à essayer, envoyée à l'agent une fois la fenêtre effacée
 bool g_accueilDemande = false;  // « --accueil » : ouvrir l'accueil de 60 secondes dès que la page est prête
@@ -636,6 +643,10 @@ void surMessagePage(const std::string& texte) {
     g_essaiEnAttente = m.texte("regle");
     ShowWindow(g_fen, SW_MINIMIZE);
     SetTimer(g_fen, 7, 600, nullptr);
+  } else if (t == "fenetre") {  // les boutons de la barre de titre de la page
+    std::string quoi = m.texte("quoi");
+    if (quoi == "reduire") ShowWindow(g_fen, SW_MINIMIZE);
+    else if (quoi == "fermer") PostMessageW(g_fen, WM_CLOSE, 0, 0);
   } else if (t == "statistiques") {  // le résumé anonyme, à relire dans la page
     versPage("{\"t\":\"statistiques\",\"texte\":" + jsonTexte(rapportStatistiques()) + "}");
   } else if (t == "copier") {  // presse-papiers de Windows (la page n'y a pas accès elle-même)
@@ -768,9 +779,13 @@ void demarrerVue() {
                              s->put_IsZoomControlEnabled(FALSE);
                              ComPtr<ICoreWebView2Settings5> s5;
                              if (SUCCEEDED(s.As(&s5))) s5->put_IsPinchZoomEnabled(FALSE);
+                             // La barre de titre de la page se déplace comme celle de Windows (CSS app-region: drag).
+                             ComPtr<ICoreWebView2Settings9> s9;
+                             if (SUCCEEDED(s.As(&s9))) s9->put_IsNonClientRegionSupportEnabled(TRUE);
                              g_ctrl->put_ZoomFactor(1.0);
                              RECT rc;
                              GetClientRect(g_fen, &rc);
+                             rc.top += bordHaut(g_fen);
                              g_ctrl->put_Bounds(rc);
                              // La page ne va nulle part ailleurs, et n'ouvre aucune fenêtre.
                              g_vue->add_NavigationStarting(
@@ -853,21 +868,60 @@ void appliquerTheme(HWND h) {
   InvalidateRect(h, nullptr, TRUE);
 }
 
+
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
     case WM_GETMINMAXINFO: {  // en dessous, la mise en page deviendrait trop serrée
       auto* mm = reinterpret_cast<MINMAXINFO*>(l);
       UINT dpi = GetDpiForWindow(h);
       if (!g_modeBarre) mm->ptMinTrackSize = {MulDiv(760, int(dpi), 96), MulDiv(560, int(dpi), 96)};  // la barre d'enregistrement est plus petite
+      // Retour d'essai : l'interface n'est pas faite pour un grand écran. Une taille maximale, et
+      // jamais agrandie (même par un geste « Agrandir » de Doigté : ce serait cette taille, en haut à gauche).
+      if (!g_modeBarre) mm->ptMaxTrackSize = mm->ptMaxSize = {MulDiv(LARGEUR_MAX, int(dpi), 96), MulDiv(HAUTEUR_MAX, int(dpi), 96)};
       return 0;
     }
     case WM_SETTINGCHANGE:  // passage de Windows en clair ou en sombre
       if (l && !wcscmp(reinterpret_cast<const wchar_t*>(l), L"ImmersiveColorSet")) appliquerTheme(h);
       break;
+    // Barre de titre personnalisée (retour d'essai) : plus de légende Windows, la page dessine la sienne
+    // (Réduire, Fermer) et WebView2 la rend déplaçable (app-region: drag). Les bords restent redimensionnables ; en
+    // haut, une bande de BORD_HAUT pixels hors de la vue garde le redimensionnement par le haut.
+    case WM_NCCALCSIZE:
+      if (w) {
+        auto* p = reinterpret_cast<NCCALCSIZE_PARAMS*>(l);
+        LONG haut = p->rgrc[0].top;
+        DefWindowProcW(h, m, w, l);
+        p->rgrc[0].top = haut;
+        return 0;
+      }
+      break;
+    case WM_NCHITTEST: {
+      LRESULT r = DefWindowProcW(h, m, w, l);
+      if (r == HTCLIENT && !g_modeBarre) {
+        POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+        ScreenToClient(h, &pt);
+        RECT c;
+        GetClientRect(h, &c);
+        int bord = bordHaut(h);
+        if (pt.y < bord) return pt.x < bord * 2 ? HTTOPLEFT : pt.x > c.right - bord * 2 ? HTTOPRIGHT : HTTOP;
+      }
+      return r;
+    }
+    case WM_SYSCOMMAND:
+      if ((w & 0xFFF0) == SC_MAXIMIZE) return 0;  // ni double-clic, ni Win + Haut
+      break;
+    case WM_ACTIVATE:  // la barre de titre de la page s'estompe quand la fenêtre n'est plus active
+      if (g_pagePrete) versPage(std::string("{\"t\":\"actif\",\"oui\":") + (LOWORD(w) != WA_INACTIVE ? "true" : "false") + "}");
+      break;
     case WM_SIZE:
+      if (w == SIZE_MAXIMIZED) {  // agrandie malgré tout (par un autre programme) : on revient à la taille normale
+        PostMessageW(h, WM_SYSCOMMAND, SC_RESTORE, 0);
+        return 0;
+      }
       if (g_ctrl) {
         RECT rc;
         GetClientRect(h, &rc);
+        rc.top += bordHaut(h);
         g_ctrl->put_Bounds(rc);
       }
       return 0;
@@ -1013,10 +1067,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int montrer) {
   wc.hIconSm = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(101), IMAGE_ICON, GetSystemMetricsForDpi(SM_CXSMICON, dpi),
                                              GetSystemMetricsForDpi(SM_CYSMICON, dpi), 0));
   RegisterClassExW(&wc);
-  g_fen = CreateWindowExW(0, wc.lpszClassName, L"Doigté · Réglages", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+  g_fen = CreateWindowExW(0, wc.lpszClassName, L"Doigté · Réglages", STYLE_FENETRE, CW_USEDEFAULT, CW_USEDEFAULT,
                           MulDiv(1180, int(dpi), 96), MulDiv(820, int(dpi), 96), nullptr, nullptr, inst, nullptr);
   if (!g_fen) return 1;
   appliquerTheme(g_fen);
+  // CreateWindowEx rajoute d'office WS_CAPTION à une fenêtre « overlapped » : on le retire après coup.
+  SetWindowLongW(g_fen, GWL_STYLE, LONG(STYLE_FENETRE));
+  DWORD coins = 2;  // DWMWCP_ROUND : les coins arrondis de Windows 11, que le style sans légende ne donne plus de lui-même
+  DwmSetWindowAttribute(g_fen, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &coins, sizeof coins);
+  SetWindowPos(g_fen, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);  // sans la légende Windows
   SetTimer(g_fen, 2, 1500, nullptr);  // surveillance de regles.json (modifié dans le Bloc-notes, par exemple)
   ShowWindow(g_fen, montrer);
   UpdateWindow(g_fen);

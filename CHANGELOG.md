@@ -4,6 +4,12 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+## [0.1.4] - 2026-12-20
+
+### Modifié
+- La fenêtre de réglages a sa propre barre de titre, aux couleurs de l'interface, avec seulement Réduire et Fermer.
+- Elle ne dépasse plus 1280 × 900 (à 100 %) et ne s'agrandit plus : l'interface n'est pas faite pour tout un grand écran.
+
 ## [0.1.3] - 2026-12-20
 
 ### Modifié
@@ -37,7 +43,8 @@ Première version publique.
 - Mode administrateur, pour agir sur les fenêtres lancées en administrateur.
 - Installeur unique, avec désinstallation, et mises à jour vérifiées par signature.
 
-[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.3...HEAD
+[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.4
 [0.1.3]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.3
 [0.1.2]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.2
 [0.1.1]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.1
