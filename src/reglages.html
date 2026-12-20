@@ -10,7 +10,7 @@
    un shell en Mica Alt (barre latérale et en-tête), un plan de contenu opaque à coin arrondi, des surfaces
    uniques séparées par des filets, un seul accent. Les animations ne touchent qu'à transform et opacity. */
 :root{
-  --shell:#ECEEF2;--fond:#F4F5F7;--surface:#FFFFFF;--surface2:#F8F9FA;
+  --shell:#ECEEF2;--fond:#F4F5F7;--surface:#FFFFFF;--surface2:#F8F9FA;--surface-pleine:#FFFFFF;
   --ligne:rgba(0,0,0,.06);--bord-surface:rgba(0,0,0,.10);--bord:#E4E7EC;--bord-fort:#CFD4DC;
   --texte:#111318;--texte2:#5B6270;--accent:#2563EB;--accent-texte:#FFFFFF;--accent-doux:rgba(37,99,235,.09);
   --survol:rgba(17,19,24,.04);--appui:rgba(17,19,24,.07);--vert:#15803D;--ambre:#B45309;--rouge:#DC2626;
@@ -21,7 +21,7 @@
   --courbe:cubic-bezier(.2,0,0,1);
 }
 @media (prefers-color-scheme: dark){:root{
-  --shell:#08090C;--fond:#0D0F14;--surface:#161920;--surface2:#1A1E26;
+  --shell:#08090C;--fond:#0D0F14;--surface:#161920;--surface2:#1A1E26;--surface-pleine:#1E222B;
   --ligne:rgba(255,255,255,.06);--bord-surface:rgba(255,255,255,.06);--bord:#262B36;--bord-fort:#353C4A;
   --texte:#ECEEF2;--texte2:#9AA2AE;--accent:#4F83F1;--accent-texte:#0D0F14;--accent-doux:rgba(79,131,241,.14);
   --survol:rgba(236,238,242,.05);--appui:rgba(236,238,242,.09);--vert:#22C55E;--ambre:#F59E0B;--rouge:#F87171;
@@ -36,6 +36,17 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--shell)}
 /* Mica Alt (Windows 11, transparence active) : la fenêtre laisse voir le fond de Windows derrière le shell. */
 html.mica,html.mica body{background:transparent}
+/* Retour d'essai : plus de cassure entre le shell et le contenu. Comme les Paramètres de
+   Windows 11 et les applications WinUI (fin 2026) : Mica sous toute la fenêtre ; le contenu sur un calque
+   translucide (LayerFillColorDefault) au coin arrondi de 8 px ; des cartes légèrement plus claires
+   (CardBackgroundFillColorDefault) sans ombre, cernées d'un filet (CardStrokeColorDefault). Tout prend la
+   teinte du fond d'écran : la page et le menu sont du même matériau. Ce qui flotte (toasts, décompte) reste opaque. */
+html.mica{--fond:rgba(255,255,255,.5);--surface:rgba(255,255,255,.7);--surface2:rgba(255,255,255,.5);
+  --bord-surface:rgba(0,0,0,.058);--ligne:rgba(0,0,0,.058);--ombre:none}
+@media (prefers-color-scheme: dark){html.mica{--fond:rgba(58,58,58,.3);--surface:rgba(255,255,255,.05);
+  --surface2:rgba(255,255,255,.04);--bord-surface:rgba(0,0,0,.2);--ligne:rgba(255,255,255,.07)}}
+html.mica .defile{border-top-left-radius:8px}
+html.mica #annonce,html.mica .decompte{background:var(--surface-pleine)}
 body{color:var(--texte);font:14px/1.45 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;min-width:640px;caret-color:var(--accent);-webkit-font-smoothing:antialiased}
 ::selection{background:var(--accent-doux);color:inherit}
 button,input,select{font:inherit;color:inherit}
@@ -447,6 +458,10 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
           <label class="champ" for="f-lancer-texte">Programme, document ou adresse web</label>
           <input type="text" class="mono" id="f-lancer-texte" placeholder="notepad.exe" autocomplete="off" spellcheck="false">
         </div>
+        <div id="f-retrecir" hidden>
+          <label class="champ" for="f-retrecir-largeur">Largeur de la fenêtre rétrécie</label>
+          <select id="f-retrecir-largeur"><option value="50">50 % de l'écran</option><option value="60" selected>60 % de l'écran</option><option value="70">70 % de l'écran</option><option value="80">80 % de l'écran</option></select>
+        </div>
       </div>
     </div>
     <div class="messages" id="messages"></div>
@@ -520,6 +535,8 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
           <div class="admin-boutons"><button type="button" class="btn prim" id="b-admin-relancer" hidden>Relancer en administrateur</button><button type="button" class="btn" id="b-admin"></button></div></div>
         <div class="reglage" id="ligne-maj"><div class="texte"><h2 class="titre-etat">Mises à jour<span class="pastille" id="maj-pastille" hidden><i></i>Nouvelle version</span></h2><p id="maj-texte">…</p></div>
           <div class="admin-boutons"><button type="button" class="btn prim" id="b-maj-installer" hidden>Installer la mise à jour</button><button type="button" class="btn" id="b-maj-chercher">Rechercher</button></div></div>
+        <div class="reglage" id="ligne-maj-auto"><div class="texte"><h2>Installer automatiquement les mises à jour</h2><p id="maj-auto-texte">…</p></div>
+          <button type="button" class="inter" role="switch" aria-checked="false" id="s-maj-auto" aria-label="Installer automatiquement les mises à jour"><span></span></button></div>
       </div>
     </div>
     <div class="groupe-reglages">
@@ -638,6 +655,12 @@ const ACTIONS = [
   { id: "reduire", nom: "Réduire", ic: "reduire" },
   { id: "moitie-gauche", nom: "Ancrer à gauche", ic: "ancrer-gauche" },
   { id: "moitie-droite", nom: "Ancrer à droite", ic: "ancrer-droite" },
+  { id: "haut-gauche", nom: "En haut à gauche", ic: "ancrer-haut-gauche" },
+  { id: "haut-droite", nom: "En haut à droite", ic: "ancrer-haut-droite" },
+  { id: "bas-gauche", nom: "En bas à gauche", ic: "ancrer-bas-gauche" },
+  { id: "bas-droite", nom: "En bas à droite", ic: "ancrer-bas-droite" },
+  { id: "centrer", nom: "Centrer", ic: "centrer" },
+  { id: "retrecir", nom: "Rétrécir", ic: "retrecir" },
   { id: "plein-ecran", nom: "Plein écran (F11)", ic: "plein-ecran" },
   { id: "sortir-plein-ecran", nom: "Quitter le plein écran", ic: "sortir-plein-ecran" },
   { id: "fermer", nom: "Fermer", ic: "fermer" },
@@ -743,6 +766,13 @@ function afficherMaj() {
   else if (majLance) t.textContent = "L'installeur de Doigté " + majLance + " est ouvert : suivez-le pour terminer.";
   else if (dispo) t.textContent = "Doigté " + dispo + " est disponible (vous avez " + v + ")." + (etat.majNotes ? " " + etat.majNotes : "");
   else t.textContent = "Doigté " + v + " est à jour · " + quandVerifie(etat.majMinutes ?? -1) + "." + (majErreur ? " Dernier essai : " + majErreur + "." : "");
+  // Mise à jour automatique : possible seulement avec la tâche créée par l'installeur.
+  const possible = source && !!etat.majAutoPossible, sAuto = $("s-maj-auto");
+  $("ligne-maj-auto").hidden = !source;
+  sAuto.disabled = !possible; sAuto.setAttribute("aria-checked", String(possible && !!etat.majAuto));
+  $("maj-auto-texte").textContent = !possible ? "Disponible quand Doigté est installé par son installeur : sinon, les mises à jour restent proposées ici."
+    : etat.majAuto ? "Activé : les versions signées par le projet s'installent seules, après 2 minutes sans clavier ni pavé. Doigté est relancé juste après."
+    : "Désactivé : chaque nouvelle version est proposée ici et dans le menu de l'icône, et ne s'installe que si vous cliquez.";
 }
 $("b-maj-chercher").addEventListener("click", () => { majTravail = "chercher"; majLance = ""; afficherMaj(); envoyer({ t: "maj-chercher" }); });
 $("b-maj-installer").addEventListener("click", () => { majTravail = "installer"; afficherMaj(); envoyer({ t: "maj-installer" }); });
@@ -906,6 +936,7 @@ function ouvrirEditeur(index) {
   $("b-supprimer").hidden = !r; desarmer($("b-supprimer"));
   $("f-touches-texte").value = l.action === "touches" ? l.valeur : "";
   $("f-lancer-texte").value = l.action === "lancer" ? l.valeur : "";
+  $("f-retrecir-largeur").value = l.action === "retrecir" && ["50", "60", "70", "80"].includes(String(l.valeur)) ? String(l.valeur) : "60";
   envoyer({ t: "applications" });
   montrer("editeur");
   afficherEditeur();
@@ -1082,8 +1113,9 @@ function afficherEditeur() {
   for (const a of ACTIONS) { if (a.id === "macro") continue;  // une macro se crée avec l'assistant
     if (a.groupe) acts.push(el("div", { class: "groupe-titre", texte: a.groupe })); acts.push(option(e.action === a.id, [ic(a.ic), el("span", { texte: a.nom })], () => { e.action = a.id; afficherEditeur(); })); }
   $("f-actions").replaceChildren(...acts);
-  $("f-touches").hidden = e.action !== "touches"; $("f-lancer").hidden = e.action !== "lancer";
-  e.valeur = e.action === "touches" ? $("f-touches-texte").value.trim() : e.action === "lancer" ? $("f-lancer-texte").value.trim() : "";
+  $("f-touches").hidden = e.action !== "touches"; $("f-lancer").hidden = e.action !== "lancer"; $("f-retrecir").hidden = e.action !== "retrecir";
+  e.valeur = e.action === "touches" ? $("f-touches-texte").value.trim() : e.action === "lancer" ? $("f-lancer-texte").value.trim()
+    : e.action === "retrecir" && $("f-retrecir-largeur").value !== "60" ? $("f-retrecir-largeur").value : "";
   dessinerPave(e);
   majEcoute();
   // La phrase : chaque morceau ramène à sa colonne.
@@ -1766,6 +1798,7 @@ $("f-appli").addEventListener("change", (ev) => {
 });
 $("f-appli-autre").addEventListener("input", (ev) => { edition.app = programme(ev.target.value); afficherEditeur(); $("f-appli-autre").focus(); });
 for (const id of ["f-touches-texte", "f-lancer-texte"]) $(id).addEventListener("input", () => afficherEditeur());
+$("f-retrecir-largeur").addEventListener("change", () => afficherEditeur());
 const NOMS_TOUCHES = { Enter: "Entrée", Escape: "Échap", " ": "Espace", Backspace: "Retour", Delete: "Suppr", Insert: "Inser", Home: "Début", End: "Fin",
   PageUp: "Page-haut", PageDown: "Page-bas", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite", PrintScreen: "Impr-écran" };
 $("f-touches-texte").addEventListener("keydown", (ev) => {  // la combinaison appuyée s'écrit d'elle-même
@@ -1779,6 +1812,10 @@ $("f-touches-texte").addEventListener("keydown", (ev) => {  // la combinaison ap
 });
 $("s-forcer").addEventListener("click", () => { if (!doc) return; const r = reglages(), on = r.forcer_fermeture !== false; r.forcer_fermeture = !on; enregistrer(on ? "Le double pincement fermera normalement." : "Le double pincement peut de nouveau forcer la fermeture."); afficherGeneral(); });
 $("s-demarrage").addEventListener("click", () => envoyer({ t: "demarrage", actif: !etat.demarrage }));
+$("s-maj-auto").addEventListener("click", () => {
+  const oui = !etat.majAuto; envoyer({ t: "maj-auto", actif: oui });
+  annoncer(oui ? "Les mises à jour signées s'installeront seules, après 2 minutes d'inactivité." : "Les mises à jour seront seulement proposées.");
+});
 $("b-f11").addEventListener("click", ajouterF11);
 $("f11-nom").addEventListener("keydown", (ev) => { if (ev.key === "Enter") ajouterF11(); });
 $("b-importer").addEventListener("click", () => envoyer({ t: "importer" }));

@@ -767,7 +767,9 @@ bool connuPourF11(const std::string& exe) {
 // Taille de chaque fenêtre avant sa première mise en moitié d'écran, pour pouvoir y revenir.
 std::map<HWND, WINDOWPLACEMENT> g_avantMoitie;
 std::map<HWND, RECT> g_rectMoitie;  // la moitié où Doigté a placé la fenêtre (position « normale »)
-std::map<HWND, bool> g_coteMoitie;  // true : moitié gauche ; false : moitié droite
+// Où Doigté a placé la fenêtre : 0 moitié gauche, 1 moitié droite, 2 quart haut gauche, 3 haut droite,
+// 4 bas gauche, 5 bas droite, 6 centrée, 7 rétrécie. Refaire le même geste rend la taille d'avant.
+std::map<HWND, int> g_coteMoitie;
 
 // La fenêtre est-elle toujours dans la moitié où Doigté l'a mise ? Si on l'a déplacée ou
 // redimensionnée à la main depuis, ce n'est plus une moitié. On compare le rectangle à l'écran ;
@@ -790,10 +792,10 @@ bool aUneTailleAvantMoitie(HWND w) {
   return toujours;
 }
 
-// Sur quel côté est la fenêtre ? -1 : aucun (ou agrandie, ou réduite) ; 0 : gauche ; 1 : droite.
+// Où est la fenêtre ? -1 : nulle part de connu (ou agrandie, ou réduite) ; sinon la position ci-dessus.
 int coteMoitie(HWND w) {
   if (IsZoomed(w) || IsIconic(w) || !aUneTailleAvantMoitie(w)) return -1;
-  return g_coteMoitie[w] ? 0 : 1;
+  return g_coteMoitie[w];
 }
 
 bool retablirAvantMoitie(HWND w) {
@@ -805,16 +807,32 @@ bool retablirAvantMoitie(HWND w) {
   return SetWindowPlacement(w, &wp) != FALSE;
 }
 
-// Place une fenêtre de taille normale sur une moitié, sans attendre l'application (SWP_ASYNCWINDOWPOS).
-bool placerMoitie(HWND w, bool gauche) {
+// Le rectangle visible voulu pour une position, dans la zone de travail de l'écran de la fenêtre.
+RECT rectAncrage(int code, const RECT& z, const RECT& visible, int pourcent) {
+  LONG l = z.left, t = z.top, r = z.right, b = z.bottom, mx = l + (r - l) / 2, my = t + (b - t) / 2, W = r - l, H = b - t;
+  auto centre = [&](LONG w, LONG h) { w = std::min(w, W), h = std::min(h, H); return RECT{l + (W - w) / 2, t + (H - h) / 2, l + (W - w) / 2 + w, t + (H - h) / 2 + h}; };
+  switch (code) {
+    case 0: return {l, t, mx, b};
+    case 1: return {mx, t, r, b};
+    case 2: return {l, t, mx, my};
+    case 3: return {mx, t, r, my};
+    case 4: return {l, my, mx, b};
+    case 5: return {mx, my, r, b};
+    case 6: return centre(visible.right - visible.left, visible.bottom - visible.top);  // même taille, au centre
+    default: return centre(W * pourcent / 100, H * 85 / 100);  // rétrécie : une colonne de lecture, centrée
+  }
+}
+
+// Place une fenêtre de taille normale à une position, sans attendre l'application (SWP_ASYNCWINDOWPOS).
+bool placerAncrage(HWND w, int code, int pourcent = 60) {
   MONITORINFO mi{sizeof mi};
   if (!GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi)) return false;
   RECT z = mi.rcWork;
-  LONG milieu = z.left + (z.right - z.left) / 2;
-  RECT cible{gauche ? z.left : milieu, z.top, gauche ? milieu : z.right, z.bottom};
   RECT fen{}, cadre{};
   GetWindowRect(w, &fen);
-  if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &cadre, sizeof cadre))) {
+  bool dwm = SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &cadre, sizeof cadre));
+  RECT cible = rectAncrage(code, z, dwm ? cadre : fen, pourcent);
+  if (dwm) {
     // Corrige les bordures invisibles de Windows 10/11 pour que la fenêtre touche les bords.
     cible.left -= cadre.left - fen.left;
     cible.top -= cadre.top - fen.top;
@@ -823,14 +841,14 @@ bool placerMoitie(HWND w, bool gauche) {
   }
   bool ok = SetWindowPos(w, nullptr, cible.left, cible.top, cible.right - cible.left, cible.bottom - cible.top,
                          SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) != FALSE;
-  if (ok) g_rectMoitie[w] = cible, g_coteMoitie[w] = gauche;
+  if (ok) g_rectMoitie[w] = cible, g_coteMoitie[w] = code;
   return ok;
 }
 
 // Une fenêtre agrandie ou réduite doit d'abord revenir à sa taille normale pour que ses bordures
 // invisibles soient les bonnes. Mesuré sur un vrai pavé : attendre ce retour bloquait
 // Doigté 70 à 110 ms. On le demande sans attendre, puis on vérifie toutes les 15 ms (au plus 25 fois).
-struct MoitieEnAttente { HWND w = nullptr; bool gauche = true; int essais = 0; } g_moitieEnAttente;
+struct MoitieEnAttente { HWND w = nullptr; int code = 0, pourcent = 60, essais = 0; } g_moitieEnAttente;
 UINT_PTR g_minuteurMoitie = 0;
 
 void CALLBACK surMinuteurMoitie(HWND, UINT, UINT_PTR id, DWORD) {
@@ -838,24 +856,25 @@ void CALLBACK surMinuteurMoitie(HWND, UINT, UINT_PTR id, DWORD) {
   if (IsWindow(m.w) && (IsZoomed(m.w) || IsIconic(m.w)) && ++m.essais < 25) return;
   KillTimer(nullptr, id);
   g_minuteurMoitie = 0;
-  if (IsWindow(m.w)) placerMoitie(m.w, m.gauche);
+  if (IsWindow(m.w)) placerAncrage(m.w, m.code, m.pourcent);
   m.w = nullptr;
 }
 
-bool moitie(HWND w, bool gauche) {
-  if (!g_avantMoitie.count(w)) {  // gauche puis droite : on garde la taille d'origine
+bool ancrer(HWND w, int code, int pourcent = 60) {
+  if (!g_avantMoitie.count(w)) {  // gauche puis droite, ou un coin puis un autre : on garde la taille d'origine
     WINDOWPLACEMENT wp{sizeof wp};
     if (GetWindowPlacement(w, &wp)) g_avantMoitie[w] = wp;
   }
   if (IsZoomed(w) || IsIconic(w)) {
     ShowWindowAsync(w, SW_RESTORE);
-    g_moitieEnAttente = {w, gauche, 0};
+    g_moitieEnAttente = {w, code, pourcent, 0};
     if (g_minuteurMoitie) KillTimer(nullptr, g_minuteurMoitie);
     g_minuteurMoitie = SetTimer(nullptr, 0, 15, surMinuteurMoitie);
     return g_minuteurMoitie != 0;
   }
-  return placerMoitie(w, gauche);
+  return placerAncrage(w, code, pourcent);
 }
+bool moitie(HWND w, bool gauche) { return ancrer(w, gauche ? 0 : 1); }
 
 // « Brave - 1 fenêtre en cours d'exécution épinglé » → « brave » ; on cherche une fenêtre principale
 // dont le titre contient ce nom ou dont le programme porte ce nom. L'ordre d'EnumWindows suit le
@@ -1190,7 +1209,11 @@ const Regle* trouverRegle(Geste g, const Contexte& c, size_t doigts) {
 // montre l'action pendant le geste. La règle vient de regles.json ; l'état de la fenêtre précise
 // l'action (agrandie ou non, déjà sur un côté, application connue pour F11…).
 enum Action { RIEN, AGRANDIR, F11, SORTIR_F11, FERMER, FORCER, REDUIRE, RESTAURER, RETABLIR, GAUCHE, DROITE, OUVRIR,
-              TOUCHES, LANCER, MACRO };
+              TOUCHES, LANCER, MACRO, HAUT_GAUCHE, HAUT_DROITE, BAS_GAUCHE, BAS_DROITE, CENTRER, RETRECIR };
+// Les positions de ancrer() des actions de fenêtre (quarts d'écran, centre, colonne de lecture).
+int codeAncrage(Action a) {
+  return a == HAUT_GAUCHE ? 2 : a == HAUT_DROITE ? 3 : a == BAS_GAUCHE ? 4 : a == BAS_DROITE ? 5 : a == CENTRER ? 6 : 7;
+}
 struct Plan {
   Action a = RIEN;
   std::string quoi;
@@ -1683,6 +1706,16 @@ Plan planifier(Geste g, const Contexte& c, size_t doigts) {
     if (coteMoitie(c.racine) == 1) return {RETABLIR, "taille d'avant la moitié d'écran (déjà à droite)"};
     return {DROITE, "moitié droite"};
   }
+  // Quarts d'écran, centre, rétrécir (retour d'essai) : comme les moitiés, un aller-retour.
+  static const struct { const char* id; Action act; const char* quoi; } AUTRES_POSITIONS[] = {
+      {"haut-gauche", HAUT_GAUCHE, "quart haut gauche"}, {"haut-droite", HAUT_DROITE, "quart haut droit"},
+      {"bas-gauche", BAS_GAUCHE, "quart bas gauche"},    {"bas-droite", BAS_DROITE, "quart bas droit"},
+      {"centrer", CENTRER, "centrée"},                   {"retrecir", RETRECIR, "rétrécie"}};
+  for (auto& p : AUTRES_POSITIONS)
+    if (a == p.id) {
+      if (coteMoitie(c.racine) == codeAncrage(p.act)) return {RETABLIR, std::string("taille d'avant (déjà ") + p.quoi + ")"};
+      return {p.act, p.act == CENTRER ? "centrer" : p.act == RETRECIR ? "rétrécir" : p.quoi, r->valeur};
+    }
   if (a == "plein-ecran") {
     if (connuPourF11(c.exe)) return {F11, "plein écran (F11)"};
     return non("application hors liste F11 : la touche y a un autre sens");
@@ -1744,6 +1777,16 @@ std::string executer(Geste g, Contexte& c, size_t doigts) {
     }
     case GAUCHE: ok = moitie(c.racine, true); break;
     case DROITE: ok = moitie(c.racine, false); break;
+    case HAUT_GAUCHE:
+    case HAUT_DROITE:
+    case BAS_GAUCHE:
+    case BAS_DROITE:
+    case CENTRER:
+    case RETRECIR: {  // rétrécir : largeur en % de l'écran (« valeur », 60 par défaut, de 30 à 95)
+      int pourcent = p.valeur.empty() ? 60 : std::clamp(atoi(p.valeur.c_str()), 30, 95);
+      ok = ancrer(c.racine, codeAncrage(p.a), pourcent);
+      break;
+    }
     case F11:
     case SORTIR_F11: {
       // Constaté à l'essai : « ÉCHEC (erreur 0) », Windows avait refusé le premier plan.
@@ -1844,7 +1887,8 @@ std::string executer(Geste g, Contexte& c, size_t doigts) {
 // gris barré quand rien ne se passera. Dessiné par Doigté, indépendant du thème de pointeurs de
 // Windows. Technique : SetSystemCursor remplace la flèche système (OCR_NORMAL, et OCR_APPSTARTING) ; SPI_SETCURSORS
 // recharge exactement le thème de l'utilisateur. C'est un réglage global : voir les garde-fous.
-enum class Icone { Agrandir, Avant, Reduire, Gauche, Droite, Plein, Sortir, Ouvrir, Fermer, Annule, Touches };
+enum class Icone { Agrandir, Avant, Reduire, Gauche, Droite, Plein, Sortir, Ouvrir, Fermer, Annule, Touches, HautGauche, HautDroite,
+                   BasGauche, BasDroite, Centre, Retrecir };
 enum class Teinte { Action, Cran1, Cran2, Annule };
 struct Visuel { Icone ic = Icone::Annule; Teinte t = Teinte::Annule; };
 
@@ -1863,6 +1907,12 @@ Visuel visuelDe(Action a) {
     case RETABLIR: return {Icone::Avant, Teinte::Action};
     case GAUCHE: return {Icone::Gauche, Teinte::Action};
     case DROITE: return {Icone::Droite, Teinte::Action};
+    case HAUT_GAUCHE: return {Icone::HautGauche, Teinte::Action};
+    case HAUT_DROITE: return {Icone::HautDroite, Teinte::Action};
+    case BAS_GAUCHE: return {Icone::BasGauche, Teinte::Action};
+    case BAS_DROITE: return {Icone::BasDroite, Teinte::Action};
+    case CENTRER: return {Icone::Centre, Teinte::Action};
+    case RETRECIR: return {Icone::Retrecir, Teinte::Action};
     case OUVRIR: return {Icone::Ouvrir, Teinte::Action};
     case LANCER: return {Icone::Ouvrir, Teinte::Action};
     case TOUCHES: return {Icone::Touches, Teinte::Action};
@@ -1899,13 +1949,15 @@ void dessinerGlyphe(Gdiplus::Graphics& g, Icone ic, Gdiplus::Color trait) {
     Pen pen(trait, largeur);
     g.DrawPath(&pen, &p);
   };
-  auto moitie = [&](float x) {
+  // Un écran (cadre) dont une partie est remplie en corail : moitié, quart, centre.
+  auto zone = [&](float x, float y, float w, float h) {
     GraphicsPath p;
-    cheminArrondi(p, x, 3.5f, 5.5f, 9, 1.2f);
+    cheminArrondi(p, x, y, w, h, 1.2f);
     SolidBrush corail(Color(255, 255, 91, 69));
     g.FillPath(&corail, &p);
     cadre(2.5f, 3.5f, 11, 9, 1.6f);
   };
+  auto moitie = [&](float x) { zone(x, 3.5f, 5.5f, 9); };
   switch (ic) {
     case Icone::Agrandir: lignes(1.9f, {{3, 13.5, 13, 13.5}, {8, 11, 8, 3.2}, {4.8, 6.2, 8, 3, 11.2, 6.2}}); break;
     case Icone::Avant:
@@ -1915,6 +1967,18 @@ void dessinerGlyphe(Gdiplus::Graphics& g, Icone ic, Gdiplus::Color trait) {
     case Icone::Reduire: lignes(1.9f, {{3, 13.5, 13, 13.5}, {8, 2.5, 8, 10}, {4.8, 7, 8, 10.2, 11.2, 7}}); break;
     case Icone::Gauche: moitie(2.5f); break;
     case Icone::Droite: moitie(8); break;
+    case Icone::HautGauche: zone(2.5f, 3.5f, 5.5f, 4.5f); break;
+    case Icone::HautDroite: zone(8, 3.5f, 5.5f, 4.5f); break;
+    case Icone::BasGauche: zone(2.5f, 8, 5.5f, 4.5f); break;
+    case Icone::BasDroite: zone(8, 8, 5.5f, 4.5f); break;
+    case Icone::Centre:  // le même rectangle, au milieu, avec des repères vers le centre
+      zone(5.5f, 6, 5, 4);
+      lignes(1.4f, {{8, 3.5, 8, 4.6}, {8, 11.4, 8, 12.5}, {2.5, 8, 3.6, 8}, {12.4, 8, 13.5, 8}});
+      break;
+    case Icone::Retrecir:  // une colonne plus petite, et des flèches qui rentrent
+      zone(6, 5.5f, 4, 5);
+      lignes(1.4f, {{3.6, 5, 5, 6.2}, {12.4, 5, 11, 6.2}, {3.6, 11, 5, 9.8}, {12.4, 11, 11, 9.8}});
+      break;
     case Icone::Plein:
       lignes(1.9f, {{2.5, 6.2, 2.5, 2.5, 6.2, 2.5}, {9.8, 2.5, 13.5, 2.5, 13.5, 6.2},
                     {13.5, 9.8, 13.5, 13.5, 9.8, 13.5}, {6.2, 13.5, 2.5, 13.5, 2.5, 9.8}});
@@ -2085,6 +2149,12 @@ LookBulle lookBulle(const Plan& p) {
     case REDUIRE: return {"reduire", "Réduire", 0};
     case GAUCHE: return {"ancrer-gauche", "À gauche", 0};
     case DROITE: return {"ancrer-droite", "À droite", 0};
+    case HAUT_GAUCHE: return {"ancrer-haut-gauche", "En haut à gauche", 0};
+    case HAUT_DROITE: return {"ancrer-haut-droite", "En haut à droite", 0};
+    case BAS_GAUCHE: return {"ancrer-bas-gauche", "En bas à gauche", 0};
+    case BAS_DROITE: return {"ancrer-bas-droite", "En bas à droite", 0};
+    case CENTRER: return {"centrer", "Centrer", 0};
+    case RETRECIR: return {"retrecir", "Rétrécir", 0};
     case F11: return {"plein-ecran", "Plein écran", 0};
     case SORTIR_F11: return {"sortir-plein-ecran", "Fenêtré", 0};
     case FERMER: return {"fermer", "Fermer", 0};
@@ -3036,6 +3106,84 @@ int testerRegles() {
 
   DestroyWindow(w);
   printf(echecs ? "\n%d vérification(s) en échec.\n" : "\nToutes les vérifications passent.\n", echecs);
+  return echecs ? 1 : 0;
+}
+
+// --test-ancrages : quarts d'écran, centrer, rétrécir, sur une vraie fenêtre d'essai (retour d'essai).
+int testerAncrages() {
+  g_opt.agir = true;
+  WNDCLASSW wc{};
+  wc.lpfnWndProc = DefWindowProcW;
+  wc.hInstance = GetModuleHandleW(nullptr);
+  wc.lpszClassName = L"DoigteTestAncrages";
+  RegisterClassW(&wc);
+  HWND w = CreateWindowExW(0, wc.lpszClassName, L"Doigté · fenêtre de test", WS_OVERLAPPEDWINDOW, 180, 140, 720, 480,
+                           nullptr, nullptr, wc.hInstance, nullptr);
+  ShowWindow(w, SW_SHOWNORMAL);
+  auto pomper = [] {
+    MSG m;
+    double t = maintenantMs();
+    while (maintenantMs() - t < 250) {
+      while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+      Sleep(10);
+    }
+  };
+  auto visible = [&] { RECT r{}; DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof r); return r; };
+  auto proche = [](RECT a, RECT b) {
+    return std::abs(a.left - b.left) <= 2 && std::abs(a.top - b.top) <= 2 && std::abs(a.right - b.right) <= 2 && std::abs(a.bottom - b.bottom) <= 2;
+  };
+  auto texte = [](RECT r) { char b[64]; snprintf(b, sizeof b, "(%ld,%ld)-(%ld,%ld)", r.left, r.top, r.right, r.bottom); return std::string(b); };
+  int echecs = 0;
+  auto verifier = [&](const std::string& etape, bool ok) {
+    printf("  %s %s\n", ok ? "OK   " : "ÉCHEC", etape.c_str());
+    echecs += !ok;
+  };
+  pomper();
+  MONITORINFO mi{sizeof mi};
+  GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi);
+  const char* noms[] = {"", "", "haut gauche", "haut droite", "bas gauche", "bas droite", "centrer", "rétrécir (60 %)"};
+  for (int code = 2; code <= 7; code++) {
+    RECT avant = visible(), attendu = rectAncrage(code, mi.rcWork, avant, 60);
+    ancrer(w, code, 60);
+    pomper();
+    verifier(std::string(noms[code]) + " → " + texte(visible()) + ", attendu " + texte(attendu), proche(visible(), attendu) && coteMoitie(w) == code);
+  }
+  ShowWindow(w, SW_MAXIMIZE);
+  pomper();
+  ancrer(w, 5, 60);
+  pomper();
+  RECT quart = rectAncrage(5, mi.rcWork, visible(), 60);
+  verifier("agrandie, puis bas droite → " + texte(visible()), !IsZoomed(w) && proche(visible(), quart));
+
+  // Par les règles : toucher à 3 doigts centre, le refaire rend la taille d'avant ; toucher long rétrécit à 70 %.
+  std::vector<Regle> rs;
+  std::string e;
+  lireRegles("{\"regles\":[{\"contexte\":{\"zone\":\"barre de titre\"},\"geste\":{\"doigts\":3,\"mouvement\":\"toucher\"},\"action\":{\"type\":\"centrer\"}},"
+             "{\"contexte\":{\"zone\":\"barre de titre\"},\"geste\":{\"doigts\":3,\"mouvement\":\"toucher-long\"},\"action\":{\"type\":\"rétrécir\",\"valeur\":70}}]}", rs, e);
+  verifier("règles lues " + e, e.empty() && rs.size() == 2);
+  g_regles = rs;
+  g_reglesChargees = true;
+  g_avantMoitie.erase(w);
+  SetWindowPos(w, nullptr, 180, 140, 720, 480, SWP_NOZORDER);
+  pomper();
+  RECT r0 = visible();
+  Contexte c;
+  c.racine = w;
+  c.zone = "barre de titre";
+  c.exe = "doigteproto.exe";
+  std::string s = executer(Geste::Toucher, c, 3);
+  pomper();
+  verifier("toucher → " + s, coteMoitie(w) == 6 && proche(visible(), rectAncrage(6, mi.rcWork, r0, 60)));
+  s = executer(Geste::Toucher, c, 3);
+  pomper();
+  verifier("toucher encore → " + s, proche(visible(), r0) && coteMoitie(w) == -1);
+  s = executer(Geste::ToucherLong, c, 3);
+  pomper();
+  RECT lecture = visible();
+  LONG largeur = (mi.rcWork.right - mi.rcWork.left) * 70 / 100;
+  verifier("toucher long → " + s + " " + texte(lecture), std::abs((lecture.right - lecture.left) - largeur) <= 2 && coteMoitie(w) == 7);
+  DestroyWindow(w);
+  printf("Test des ancrages : %s\n", echecs ? "ÉCHEC" : "RÉUSSI");
   return echecs ? 1 : 0;
 }
 
@@ -5019,6 +5167,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--test-sans-echec")) return testerSansEchec();
     else if (!strcmp(argv[i], "--test-macro")) return testerMacro();
     else if (!strcmp(argv[i], "--test-toucher")) return testerToucher();
+    else if (!strcmp(argv[i], "--test-ancrages")) return testerAncrages();
     else if (!strcmp(argv[i], "--verifier-signature") && i + 3 < argc) return verifierSignatureFichier(argv[i + 1], argv[i + 2], argv[i + 3]);
     else if (!strcmp(argv[i], "--test-avis")) return testerAvis();
     else if (!strcmp(argv[i], "--test-barre")) return testerBarre();
@@ -5209,7 +5358,24 @@ int main(int argc, char** argv) {
           CoUninitialize();
           if (!r.ok) ecrire("Mises à jour : vérification impossible, %s.\n", r.erreur.c_str());
           else if (!r.nouvelle) ecrire("Mises à jour : Doigté %s est à jour.\n", DOIGTE_VERSION_A);
-          else {
+          else if (maj::automatique()) {
+            // Option « Installer automatiquement » : la tâche « Doigte-MiseAJour » (créée par l'installeur) installe la
+            // version vérifiée sans invite. On attend 2 minutes sans clavier ni pavé, pour ne pas couper un geste.
+            ecrire("Mises à jour : la version %s est disponible, installée dès 2 minutes d'inactivité.\n", r.version.c_str());
+            for (int i = 0; i < 360; i++) {  // au plus 6 heures, puis on réessaiera au tour suivant
+              LASTINPUTINFO li{sizeof li};
+              if (GetLastInputInfo(&li) && GetTickCount() - li.dwTime >= 120000) break;
+              Sleep(60000);
+            }
+            CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            InfoTache t = tacheDoigte(true, L"Doigte-MiseAJour");
+            CoUninitialize();
+            if (t.etat == 1 && SUCCEEDED(t.lancement)) ecrire("Mises à jour : installation de la version %s lancée.\n", r.version.c_str());
+            else {
+              ecrire("Mises à jour : la tâche Doigte-MiseAJour manque (Doigté pas installé par son installeur) : version %s proposée.\n", r.version.c_str());
+              if (r.version != avant) annoncerEtat("Doigté " + r.version + " est disponible : Général › Mises à jour.", "", "importer", 0, false);
+            }
+          } else {
             ecrire("Mises à jour : la version %s est disponible (menu de l'icône).\n", r.version.c_str());
             if (r.version != avant)  // une fois par version : un toast si la fenêtre de réglages est ouverte
               annoncerEtat("Doigté " + r.version + " est disponible : Général › Mises à jour.", "", "importer", 0, false);

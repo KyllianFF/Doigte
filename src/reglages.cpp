@@ -218,10 +218,17 @@ void demanderModeAdmin(bool oui) {
 // L'état vu par cette fenêtre ; l'agent, s'il tourne, complète par sa propre réponse (pause).
 // ---- Mises à jour (maj.h) ------------------------------------------------------------------------------------
 // Ce que sait Doigté (vérification de l'agent ou de cette fenêtre), ajouté à l'état envoyé à la page.
+// La tâche « Doigte-MiseAJour » existe-t-elle (créée par l'installeur) ? Lu une fois par ouverture de la fenêtre.
+bool tacheMajPresente() {
+  static int connu = -1;
+  if (connu < 0) connu = tacheDoigte(false, L"Doigte-MiseAJour").etat == 1;
+  return connu == 1;
+}
 std::string etatMaj() {
   return ",\"majSource\":" + std::string(maj::source().empty() ? "false" : "true") + ",\"majVersion\":" + jsonTexte(DOIGTE_VERSION_A) +
          ",\"majDispo\":" + jsonTexte(maj::disponible()) + ",\"majNotes\":" + jsonTexte(maj::lireTexte(L"MajNotes")) +
-         ",\"majMinutes\":" + std::to_string(maj::minutesDepuis());
+         ",\"majMinutes\":" + std::to_string(maj::minutesDepuis()) + ",\"majAuto\":" + (maj::automatique() ? "true" : "false") +
+         ",\"majAutoPossible\":" + (tacheMajPresente() ? "true" : "false");
 }
 constexpr UINT MSG_VERS_PAGE = WM_APP + 6;  // lParam : std::string* à remettre à la page (depuis un autre fil)
 void versPageDepuisFil(const std::string& json) {
@@ -645,6 +652,11 @@ void surMessagePage(const std::string& texte) {
       CloseClipboard();
     }
     versPage(std::string("{\"t\":\"copie\",\"ok\":") + (ok ? "true" : "false") + "}");
+  } else if (t == "maj-auto") {  // « Installer automatiquement les mises à jour »
+    bool oui = m.booleen("actif", false);
+    if (oui) { DWORD un = 1; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", L"MajAuto", REG_DWORD, &un, sizeof un); }
+    else RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", L"MajAuto");
+    envoyerEtat();
   } else if (t == "maj-chercher" || t == "maj-installer") {
     travaillerMaj(t == "maj-installer");
   } else if (t == "sans-echec") {  // « Réactiver les gestes de fermeture » (mode sans échec)
@@ -805,7 +817,9 @@ bool appsClair() {  // le thème des applications de Windows (la page suit le m�
 
 // Barre de titre claire ou sombre comme Windows, Mica derrière (Windows 11 ; ignoré ailleurs), et un
 // fond de fenêtre de la couleur de la page pour qu'aucun éclair blanc ne passe au redimensionnement.
-// Passe de finition : Mica Alt (DWMSBT_TABBEDWINDOW), plus contrasté en sombre que le Mica
+// Retour d'essai : Mica Alt derrière le shell et un plan de contenu opaque faisaient une cassure.
+// Comme les Paramètres de Windows 11 : Mica (DWMSBT_MAINWINDOW) sous toute la fenêtre, et la page pose son contenu
+// sur un calque translucide (voir reglages.html). Ancienne note : Mica Alt (DWMSBT_TABBEDWINDOW), plus contrasté que le Mica
 // simple, derrière le shell (barre latérale et en-tête) ; la page garde son plan de contenu opaque. Il faut la
 // transparence de Windows (Personnalisation › Couleurs) et Windows 11 22H2 ; sinon, tout reste opaque.
 bool transparenceWindows() {
@@ -818,8 +832,8 @@ void appliquerTheme(HWND h) {
   const bool clair = appsClair();
   BOOL sombre = !clair;
   DwmSetWindowAttribute(h, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &sombre, sizeof sombre);
-  int fond = transparenceWindows() ? 4 /* DWMSBT_TABBEDWINDOW : Mica Alt */ : 1 /* DWMSBT_NONE */;
-  g_mica = fond == 4 && SUCCEEDED(DwmSetWindowAttribute(h, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &fond, sizeof fond));
+  int fond = transparenceWindows() ? 2 /* DWMSBT_MAINWINDOW : Mica */ : 1 /* DWMSBT_NONE */;
+  g_mica = fond == 2 && SUCCEEDED(DwmSetWindowAttribute(h, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &fond, sizeof fond));
   if (!g_mica) {
     fond = 1;
     DwmSetWindowAttribute(h, 38, &fond, sizeof fond);

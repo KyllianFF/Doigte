@@ -70,9 +70,11 @@ inline std::string etroit(const std::wstring& w) {
   return s;
 }
 
-inline std::wstring source() {
+// permettreEnv = false pour la mise à jour automatique (lancée avec les droits d'administrateur) : seule la source
+// compilée compte, pas une variable d'environnement de la session.
+inline std::wstring source(bool permettreEnv = true) {
   wchar_t v[1024];
-  DWORD n = GetEnvironmentVariableW(L"DOIGTE_SOURCE_MAJ", v, 1024);
+  DWORD n = permettreEnv ? GetEnvironmentVariableW(L"DOIGTE_SOURCE_MAJ", v, 1024) : 0;
   return n && n < 1024 ? std::wstring(v) : std::wstring(DOIGTE_SOURCE_MAJ);
 }
 inline bool adresseAcceptee(const std::wstring& u) {
@@ -111,9 +113,9 @@ inline std::wstring temporaire(const std::wstring& nom) {
 }
 
 // Lit la source. Ne garde rien : voir noter().
-inline Info chercher() {
+inline Info chercher(bool permettreEnv = true) {
   Info r;
-  std::wstring src = source();
+  std::wstring src = source(permettreEnv);
   if (src.empty()) return r.erreur = "aucune source de mises à jour dans cette version", r;
   if (!adresseAcceptee(src)) return r.erreur = "adresse de la source refusée (https:// seulement)", r;
   std::wstring f = temporaire(L"doigte_maj.json");
@@ -164,6 +166,11 @@ inline std::string lireTexte(const wchar_t* nom) {
   wchar_t v[1024];
   DWORD t = sizeof v;
   return RegGetValueW(HKEY_CURRENT_USER, CLE, nom, RRF_RT_REG_SZ, nullptr, v, &t) == ERROR_SUCCESS ? etroit(v) : "";
+}
+// Option « Installer automatiquement les mises à jour » (Général › Mises à jour), désactivée par défaut.
+inline bool automatique() {
+  DWORD v = 0, t = sizeof v;
+  return RegGetValueW(HKEY_CURRENT_USER, CLE, L"MajAuto", RRF_RT_REG_DWORD, nullptr, &v, &t) == ERROR_SUCCESS && v == 1;
 }
 // La version plus récente connue (vide : aucune, ou déjà installée depuis).
 inline std::string disponible() {
@@ -257,14 +264,17 @@ inline bool signatureValable(const std::wstring& chemin, const std::string& sign
   return false;
 }
 
-// Télécharge l'installeur annoncé et le vérifie. Rend son chemin, ou vide avec l'erreur.
-inline std::wstring preparer(const Info& r, std::string& erreur) {
+// Télécharge l'installeur annoncé et le vérifie. Rend son chemin, ou vide avec l'erreur. « dossier » : où le poser
+// (par défaut le dossier temporaire ; pour la mise à jour automatique, un dossier que seuls les administrateurs
+// peuvent modifier, pour que le fichier vérifié ne puisse pas être remplacé avant d'être lancé).
+inline std::wstring preparer(const Info& r, std::string& erreur, const std::wstring& dossier = L"") {
   if (!cleIntegree())
     return erreur = "cette version de Doigté n'a pas de clé de vérification : téléchargez la nouvelle depuis la page du projet", L"";
   if (r.signature.empty()) return erreur = "la version annoncée n'est pas signée : rien n'a été téléchargé", L"";
   std::wstring url = large(r.installeur);
   if (!adresseAcceptee(url)) return erreur = "adresse de l'installeur refusée (https:// seulement)", L"";
-  std::wstring f = temporaire(L"DoigteInstallation-" + large(r.version) + L".exe");
+  std::wstring nom = L"DoigteInstallation-" + large(r.version) + L".exe";
+  std::wstring f = dossier.empty() ? temporaire(nom) : dossier + L"\\" + nom;
   if (!telecharger(url, f)) return erreur = "téléchargement impossible", L"";
   if (sha256(f) != r.sha256) {
     DeleteFileW(f.c_str());

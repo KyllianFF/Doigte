@@ -19,7 +19,7 @@ Indiquez la version touchée, les étapes pour reproduire et l'effet obtenu. Vou
 Par exemple :
 
 - faire ouvrir par Doigté un installeur qui n'est pas signé par l'une des clés du projet ;
-- obtenir les droits d'administrateur au moyen de Doigté (mode administrateur, tâche planifiée, installeur) ;
+- obtenir les droits d'administrateur au moyen de Doigté (mode administrateur, tâches planifiées « Doigte » et « Doigte-MiseAJour », installeur) ;
 - faire exécuter une action par une règle ou une macro sans que l'utilisateur l'ait créée ;
 - trouver le titre des fenêtres, des mots de passe ou des frappes clavier dans les journaux ou dans les macros enregistrées.
 

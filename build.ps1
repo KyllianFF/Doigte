@@ -56,7 +56,7 @@ Signer @('bin\DoigteAgent.exe', 'bin\DoigteReglages.exe')
 
 # L'installeur : un seul fichier, qui intègre l'agent et la fenêtre de réglages (src\installeur.rc).
 New-Item -ItemType Directory -Force (Join-Path $ici 'bin\installeur') | Out-Null
-cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /c 65001 /fo bin\installeur\installeur.res src\installeur.rc && cl /nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /DUNICODE /D_UNICODE src\installeur.cpp bin\installeur\installeur.res /Fo:bin\installeur\ /Fe:bin\DoigteInstallation.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:NO user32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib comctl32.lib"
+cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /c 65001 /fo bin\installeur\installeur.res src\installeur.rc && cl /nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /DUNICODE /D_UNICODE /I bin src\installeur.cpp bin\installeur\installeur.res /Fo:bin\installeur\ /Fe:bin\DoigteInstallation.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:NO user32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib comctl32.lib"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de l'installeur." }
 Signer @('bin\DoigteInstallation.exe')
 Write-Host "Installeur : $ici\bin\DoigteInstallation.exe$(if ($env:DOIGTE_CERTIFICAT) { ' (signé)' } else { ' (non signé : DOIGTE_CERTIFICAT absent)' })"

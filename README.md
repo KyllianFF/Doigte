@@ -19,7 +19,7 @@ Sur la **barre de titre** d'une fenêtre, à deux doigts :
 
 Sur un **bouton de la barre des tâches** : glisser vers le haut rouvre l'application, pincer la ferme. En **plein écran**, pincer en haut de l'écran en sort.
 
-Tout se change dans la fenêtre de réglages, qui écrit les règles en phrases : « Sur la barre de titre, quand je fais pincer à 2 doigts, alors fermer ». On peut créer ses propres gestes (2 à 5 doigts ; glisser, pincer, écarter, toucher, toucher long) et leur associer des touches, un programme ou une macro enregistrée.
+Tout se change dans la fenêtre de réglages, qui écrit les règles en phrases : « Sur la barre de titre, quand je fais pincer à 2 doigts, alors fermer ». On peut créer ses propres gestes (2 à 5 doigts ; glisser, pincer, écarter, toucher, toucher long) et leur associer une position de fenêtre (moitiés, quarts, centrer, rétrécir), des touches, un programme ou une macro enregistrée.
 
 ## Configuration requise
 
@@ -47,7 +47,7 @@ openssl dgst -sha256 -verify doigte-publique.pem -signature DoigteInstallation.e
 
 ## Mises à jour
 
-Doigté vérifie une fois par jour s'il existe une nouvelle release. Quand c'est le cas, le menu de l'icône et la page Général › Mises à jour la proposent. Avant d'ouvrir l'installeur téléchargé, Doigté vérifie son empreinte SHA-256 et sa signature avec les clés publiques intégrées. **Un installeur qui n'est pas signé par une clé du projet n'est jamais ouvert.** Rien ne s'installe sans votre accord.
+Doigté vérifie une fois par jour s'il existe une nouvelle release. Quand c'est le cas, le menu de l'icône et la page Général › Mises à jour la proposent. Avec l'option « Installer automatiquement les mises à jour » (désactivée par défaut), elle s'installe seule après 2 minutes sans clavier ni pavé, grâce à une tâche planifiée créée par l'installeur. Avant d'ouvrir l'installeur téléchargé, Doigté vérifie son empreinte SHA-256 et sa signature avec les clés publiques intégrées. **Un installeur qui n'est pas signé par une clé du projet n'est jamais ouvert.** Sans l'option automatique, rien ne s'installe sans votre clic.
 
 ## Désinstaller
 

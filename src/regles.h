@@ -59,7 +59,8 @@ inline const char* ZONES[] = {"barre-de-titre", "haut-du-plein-ecran", "barre-de
 inline const char* MOUVEMENTS[] = {"glisser", "pincer", "pincer-2e-cran", "ecarter", "toucher", "toucher-long"};
 inline const char* DIRECTIONS[] = {"haut", "bas", "gauche", "droite"};
 inline const char* ACTIONS[] = {"agrandir-ou-taille-d-avant", "reduire", "moitie-gauche", "moitie-droite", "plein-ecran",
-                         "sortir-plein-ecran", "fermer", "forcer-fermeture", "ouvrir-depuis-la-barre", "touches",
+                         "sortir-plein-ecran", "haut-gauche", "haut-droite", "bas-gauche", "bas-droite", "centrer",
+                         "retrecir", "fermer", "forcer-fermeture", "ouvrir-depuis-la-barre", "touches",
                          "lancer", "macro", "rien"};
 inline const char* ETAPES[] = {"touches", "texte", "attendre", "afficher", "lancer", "cliquer"};
 constexpr size_t ETAPES_MAX = 50;
@@ -232,6 +233,11 @@ inline bool lireRegles(const std::string& texte, std::vector<Regle>& sortie, std
       if (!analyserTouches(r.valeur, t, e2)) return erreur = ou + e2, false;
     }
     if (r.action == "lancer" && r.valeur.empty()) return erreur = ou + "« lancer » demande une « valeur » (programme ou adresse)", false;
+    if (r.action == "retrecir") {  // valeur facultative : largeur en % de l'écran (60 par défaut)
+      if (const json::Valeur* nb = action->champ("valeur"); nb && nb->type == json::Valeur::Nombre) r.valeur = std::to_string(int(nb->n));
+      if (!r.valeur.empty() && (r.valeur.find_first_not_of("0123456789") != std::string::npos || atoi(r.valeur.c_str()) < 30 || atoi(r.valeur.c_str()) > 95))
+        return erreur = ou + "« rétrécir » : la valeur est une largeur en % de l'écran, de 30 à 95", false;
+    }
     if (r.action == "macro") {
       const json::Valeur* et = action->champ("etapes");
       if (!et || et->type != json::Valeur::Liste || et->elements.empty())
@@ -284,7 +290,7 @@ inline bool lireRegles(const std::string& texte, std::vector<Regle>& sortie, std
 inline const char* REGLES_PAR_DEFAUT = R"JSON({
   "version": 1,
   "reglages": { "affichage": "bulle", "forcer_fermeture": true, "plein_ecran": ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "explorer.exe", "vlc.exe", "mpc-hc64.exe", "windowsterminal.exe"] },
-  "aide": "Chaque règle : contexte + geste = action. Zones : barre de titre, haut du plein écran, barre des tâches, bureau, application, partout. Mouvements : glisser (direction : haut, bas, gauche, droite), pincer, pincer-2e-cran, écarter, toucher, toucher-long. Actions : agrandir-ou-taille-d-avant, réduire, moitié-gauche, moitié-droite, plein-écran, sortir-plein-écran, fermer, forcer-fermeture, ouvrir-depuis-la-barre, touches (valeur : \"Ctrl+Maj+T\"), lancer (valeur : programme ou adresse), macro (etapes : [{ \"faire\": \"touches\", \"valeur\": \"Ctrl+Entrée\" }, { \"faire\": \"attendre\", \"ms\": 500 }] ; faire : touches, texte, attendre, afficher, lancer, cliquer), rien. Une règle limitée à une application (\"application\": \"outlook.exe\") passe avant une règle de zone, qui passe avant « partout ». À deux doigts, seuls la barre de titre, le haut du plein écran, la barre des tâches et le bureau sont permis : ailleurs, deux doigts servent à défiler et zoomer. Doigté relit ce fichier au geste suivant chaque enregistrement ; en cas d'erreur, il garde les règles d'avant et l'indique.",
+  "aide": "Chaque règle : contexte + geste = action. Zones : barre de titre, haut du plein écran, barre des tâches, bureau, application, partout. Mouvements : glisser (direction : haut, bas, gauche, droite), pincer, pincer-2e-cran, écarter, toucher, toucher-long. Actions : agrandir-ou-taille-d-avant, réduire, moitié-gauche, moitié-droite, haut-gauche, haut-droite, bas-gauche, bas-droite, centrer, rétrécir (valeur : largeur en %, 60 par défaut), plein-écran, sortir-plein-écran, fermer, forcer-fermeture, ouvrir-depuis-la-barre, touches (valeur : \"Ctrl+Maj+T\"), lancer (valeur : programme ou adresse), macro (etapes : [{ \"faire\": \"touches\", \"valeur\": \"Ctrl+Entrée\" }, { \"faire\": \"attendre\", \"ms\": 500 }] ; faire : touches, texte, attendre, afficher, lancer, cliquer), rien. Une règle limitée à une application (\"application\": \"outlook.exe\") passe avant une règle de zone, qui passe avant « partout ». À deux doigts, seuls la barre de titre, le haut du plein écran, la barre des tâches et le bureau sont permis : ailleurs, deux doigts servent à défiler et zoomer. Doigté relit ce fichier au geste suivant chaque enregistrement ; en cas d'erreur, il garde les règles d'avant et l'indique.",
   "regles": [
     { "nom": "Agrandir / Restaurer", "contexte": { "zone": "barre de titre" }, "geste": { "doigts": 2, "mouvement": "glisser", "direction": "haut" }, "action": { "type": "agrandir-ou-taille-d-avant" } },
     { "nom": "Réduire", "contexte": { "zone": "barre de titre" }, "geste": { "doigts": 2, "mouvement": "glisser", "direction": "bas" }, "action": { "type": "réduire" } },

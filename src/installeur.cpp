@@ -15,6 +15,7 @@
 #include <commctrl.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <sddl.h>  // ConvertSidToStringSidW : le compte de la tâche de mise à jour
 
 #include <atomic>
 #include <filesystem>
@@ -22,6 +23,7 @@
 #include <thread>
 
 #include "bureau.h"
+#include "maj.h"  // la mise à jour automatique : source, téléchargement, signature
 #include "version.h"
 
 #pragma comment(lib, "comctl32.lib")
@@ -220,6 +222,89 @@ bool inscrire() {
 
 // ---- Le travail en administrateur --------------------------------------------------------------------------
 enum : int { OK = 0, ERR_FICHIERS = 10, ERR_RACCOURCI = 11, ERR_REGISTRE = 12, ERR_LANCEMENT = 13, ERR_REFUS = 1223 };
+// ---- Mise à jour automatique ---------------------------------------------------------------------------------
+// La tâche planifiée « Doigte-MiseAJour » lance « DoigteDesinstallation.exe --maj-auto » avec les droits les plus
+// élevés de la personne, sans invite de Windows : l'agent la déclenche quand une version plus récente existe et que
+// l'option est cochée. Elle ne lance qu'un programme de Program Files (que seuls les administrateurs modifient), qui
+// n'installe qu'une version plus récente, signée par une clé du projet, téléchargée dans un dossier de Program Files.
+constexpr wchar_t TACHE_MAJ[] = L"Doigte-MiseAJour";
+
+std::wstring sidCourant() {
+  HANDLE t = nullptr;
+  std::wstring r;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return r;
+  DWORD n = 0;
+  GetTokenInformation(t, TokenUser, nullptr, 0, &n);
+  std::string b(n, '\0');
+  LPWSTR s = nullptr;
+  if (n && GetTokenInformation(t, TokenUser, b.data(), n, &n) && ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(b.data())->User.Sid, &s)) {
+    r = s;
+    LocalFree(s);
+  }
+  CloseHandle(t);
+  return r;
+}
+bool creerTacheMaj() {
+  std::wstring sid = sidCourant();
+  if (sid.empty()) return false;
+  std::wstring xml =
+      L"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
+      L"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
+      L"  <RegistrationInfo><Author>" DOIGTE_EDITEUR L"</Author><Description>Installe les mises à jour signées de Doigté quand "
+      L"l'option est cochée dans ses réglages (Général › Mises à jour).</Description></RegistrationInfo>\r\n"
+      L"  <Principals><Principal id=\"Auteur\"><UserId>" + sid + L"</UserId><LogonType>InteractiveToken</LogonType>"
+      L"<RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n"
+      L"  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+      L"<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled>"
+      L"<ExecutionTimeLimit>PT15M</ExecutionTimeLimit><Priority>7</Priority></Settings>\r\n"
+      L"  <Actions Context=\"Auteur\"><Exec><Command>\"" + g.programme + L"\\DoigteDesinstallation.exe\"</Command>"
+      L"<Arguments>--maj-auto</Arguments></Exec></Actions>\r\n"
+      L"</Task>\r\n";
+  wchar_t tmp[MAX_PATH];
+  GetTempPathW(MAX_PATH, tmp);
+  std::wstring f = std::wstring(tmp) + L"doigte_tache_maj.xml";
+  HANDLE h = CreateFileW(f.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  DWORD e = 0;
+  const wchar_t bom = 0xFEFF;
+  WriteFile(h, &bom, sizeof bom, &e, nullptr);
+  WriteFile(h, xml.c_str(), DWORD(xml.size() * sizeof(wchar_t)), &e, nullptr);
+  CloseHandle(h);
+  int r = executer(systeme(L"schtasks.exe") + L" /create /tn " + TACHE_MAJ + L" /xml \"" + f + L"\" /f");
+  DeleteFileW(f.c_str());
+  return r == 0;
+}
+
+// --maj-auto : lancé par la tâche. Cherche la source compilée (pas celle de l'environnement, sauf en essai),
+// télécharge la version annoncée dans Program Files\Doigte\maj, la vérifie (empreinte, signature, plus récente que
+// celle-ci), puis la lance sans fenêtre et rend la main tout de suite : elle remplace ce programme-ci.
+int majAuto() {
+  if (!g.essai && !estEleve()) return ERR_LANCEMENT;
+  maj::Info r = maj::chercher(g.essai);
+  if (!r.ok) return 20;
+  if (!r.nouvelle) return OK;
+  std::wstring dossier = g.programme + L"\\maj";
+  SHCreateDirectoryExW(nullptr, dossier.c_str(), nullptr);
+  WIN32_FIND_DATAW d;  // les installeurs des fois précédentes
+  HANDLE recherche = FindFirstFileW((dossier + L"\\*.exe").c_str(), &d);
+  if (recherche != INVALID_HANDLE_VALUE) {
+    do DeleteFileW((dossier + L"\\" + d.cFileName).c_str());
+    while (FindNextFileW(recherche, &d));
+    FindClose(recherche);
+  }
+  std::string erreur;
+  std::wstring f = maj::preparer(r, erreur, dossier);
+  if (f.empty()) return 21;
+  std::wstring ligne = L"\"" + f + L"\" --silencieux";
+  if (g.essai) ligne += L" --essai \"" + g.essaiDossier + L"\"";
+  STARTUPINFOW si{sizeof si};
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(nullptr, ligne.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return ERR_LANCEMENT;
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return OK;
+}
+
 
 int appliquer() {
   if (!g.essai) fermer(L"DoigteReglages"), fermer(L"DoigteBarre");
@@ -230,6 +315,7 @@ int appliquer() {
   SHCreateDirectoryExW(nullptr, g.menu.c_str(), nullptr);
   if (!creerRaccourci()) return ERR_RACCOURCI;
   if (!inscrire()) return ERR_REGISTRE;
+  if (!g.essai) creerTacheMaj();  // facultative : sans elle, les mises à jour restent proposées, pas installées seules
   // Mode administrateur : la tâche planifiée est refaite vers le programme installé, et relance Doigté.
   if (!g.essai && lireNombre(HKEY_CURRENT_USER, CLE_DOIGTE, L"ModeAdmin") == 1)
     executer(L"\"" + g.agent() + L"\" --mode-admin oui");
@@ -258,6 +344,7 @@ int retirer(const std::wstring& effacerEnsuite) {
   DeleteFileW(g.raccourci().c_str());
   if (g.essai) RemoveDirectoryW(g.menu.c_str());
   RegDeleteTreeW(g.racine, g.cle.c_str());
+  if (!g.essai) executer(systeme(L"schtasks.exe") + L" /delete /tn " + TACHE_MAJ + L" /f");
   if (!g.essai && !effacerEnsuite.empty()) MoveFileExW(effacerEnsuite.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
   return reste ? ERR_FICHIERS : OK;
 }
@@ -500,7 +587,7 @@ int silencieux(bool desinstaller) {
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   int argc = 0;
   wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-  bool desinstaller = false, muet = false, appliquerSeul = false, retirerSeul = false, copie = false;
+  bool desinstaller = false, muet = false, appliquerSeul = false, retirerSeul = false, copie = false, auto_ = false;
   std::wstring essai, effacerEnsuite;
   for (int i = 1; i < argc; i++) {
     std::wstring a = argv[i];
@@ -508,6 +595,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     else if (a == L"--silencieux") muet = true;
     else if (a == L"--appliquer") appliquerSeul = true;
     else if (a == L"--retirer") retirerSeul = true;
+    else if (a == L"--maj-auto") auto_ = true;
     else if (a == L"--copie") copie = true;
     else if (a == L"--essai" && i + 1 < argc) essai = std::filesystem::absolute(argv[++i]).wstring();
     else if (a == L"--effacer-ensuite" && i + 1 < argc) effacerEnsuite = argv[++i];
@@ -517,6 +605,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   preparerCadre(essai);
   if (appliquerSeul) return appliquer();
   if (retirerSeul) return retirer(effacerEnsuite);
+  if (auto_) return majAuto();
   if (desinstaller && !copie) {
     // Lancé depuis le dossier installé, le programme ne pourrait pas s'effacer : une copie dans le dossier
     // temporaire fait le travail (et s'efface au prochain démarrage).

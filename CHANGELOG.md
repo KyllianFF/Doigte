@@ -4,6 +4,15 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+## [0.1.2] - 2026-12-20
+
+### Ajouté
+- Six actions de fenêtre : en haut à gauche, en haut à droite, en bas à gauche, en bas à droite, centrer, rétrécir (une colonne de lecture centrée, de 50 à 80 % de la largeur de l'écran). Refaire le même geste rend la taille d'avant.
+- Mises à jour automatiques, sur option (Général › Mises à jour) : les versions signées par le projet s'installent seules après 2 minutes sans clavier ni pavé, sans invite de Windows.
+
+### Modifié
+- Mica sous toute la fenêtre, comme les Paramètres de Windows 11 : le contenu repose sur un calque translucide, sans cassure avec le menu et l'en-tête.
+
 ## [0.1.1] - 2026-12-20
 
 ### Ajouté
@@ -23,6 +32,7 @@ Première version publique.
 - Mode administrateur, pour agir sur les fenêtres lancées en administrateur.
 - Installeur unique, avec désinstallation, et mises à jour vérifiées par signature.
 
-[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.1...HEAD
+[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.2
 [0.1.1]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.1
 [0.1.0]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.0
