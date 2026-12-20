@@ -1,0 +1,24 @@
+name: Statistiques anonymes
+description: Partager le résumé préparé par Doigté (Général › Aider le projet).
+labels: [statistiques]
+body:
+  - type: markdown
+    attributes:
+      value: "Ce résumé ne contient que des catégories et des nombres : ni programme, ni fenêtre, ni nom de règle. Relisez-le avant de l'envoyer : ce ticket est public."
+  - type: textarea
+    id: resume
+    attributes:
+      label: Résumé
+      description: Collez le texte copié par Doigté.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Modèle du PC ou du pavé tactile (facultatif)
+  - type: textarea
+    id: remarques
+    attributes:
+      label: Remarques (facultatif)
+      description: Un geste difficile, un geste qui manque…

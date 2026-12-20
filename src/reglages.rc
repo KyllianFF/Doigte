@@ -2,3 +2,6 @@
 // injectée par build.ps1 (bin\reglages\reglages.html).
 1 RCDATA "..\\bin\\reglages\\reglages.html"
 101 ICON "icones\\doigte.ico"
+#define DOIGTE_DESCRIPTION "Doigté : réglages"
+#define DOIGTE_FICHIER "DoigteReglages.exe"
+#include "versioninfo.rc2"

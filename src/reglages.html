@@ -220,6 +220,8 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .reglage .texte{flex:1;min-width:0}
 .reglage p{margin:2px 0 0;color:var(--texte2);font-size:13px;max-width:72ch}
 .reglage.bloc{flex-direction:column;align-items:stretch;gap:10px}
+.stats-boutons{display:flex;flex-wrap:wrap;gap:8px}
+.stats-apercu{margin:0;padding:12px 14px;max-height:260px;overflow:auto;border:1px solid var(--bord-surface);border-radius:8px;background:var(--fond);font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;color:var(--texte)}
 .raccourci{display:inline-flex;gap:4px}
 .puces{display:flex;flex-wrap:wrap;gap:6px}
 .puce{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 8px;border-radius:999px;border:1px solid var(--bord-fort);background:var(--surface);font-size:13px;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
@@ -542,6 +544,16 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
         </div>
       </div>
     </div>
+    <div class="groupe-reglages">
+      <h2>Aider le projet</h2>
+      <div class="liste">
+        <div class="reglage bloc" id="ligne-stats"><div class="texte"><h2>Statistiques anonymes</h2><p>Doigté n'envoie rien tout seul. Il peut résumer ses journaux en nombres, sans nom de programme, de fenêtre ni de règle : vous relisez le résumé, puis vous choisissez de le partager dans un ticket GitHub.</p></div>
+          <div class="stats-boutons"><button type="button" class="btn" id="b-stats">Préparer le résumé</button></div>
+          <pre class="stats-apercu" id="stats-apercu" tabindex="0" aria-label="Résumé à partager" hidden></pre>
+          <div class="stats-boutons" id="stats-actions" hidden><button type="button" class="btn prim" id="b-stats-partager">Copier et ouvrir GitHub</button><button type="button" class="btn fantome" id="b-stats-copier">Copier seulement</button></div>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 </div>
@@ -734,6 +746,26 @@ function afficherMaj() {
 }
 $("b-maj-chercher").addEventListener("click", () => { majTravail = "chercher"; majLance = ""; afficherMaj(); envoyer({ t: "maj-chercher" }); });
 $("b-maj-installer").addEventListener("click", () => { majTravail = "installer"; afficherMaj(); envoyer({ t: "maj-installer" }); });
+
+// Statistiques anonymes : préparées sur demande, relues ici, partagées seulement si on le choisit.
+let statsPartager = false;
+$("b-stats").addEventListener("click", () => { $("b-stats").disabled = true; envoyer({ t: "statistiques" }); });
+$("b-stats-copier").addEventListener("click", () => { statsPartager = false; envoyer({ t: "copier", texte: $("stats-apercu").textContent }); });
+$("b-stats-partager").addEventListener("click", () => { statsPartager = true; envoyer({ t: "copier", texte: $("stats-apercu").textContent }); });
+function recevoirStatistiques(texte) {
+  $("b-stats").disabled = false;
+  const vide = !texte;
+  $("stats-apercu").hidden = vide; $("stats-actions").hidden = vide;
+  $("stats-apercu").textContent = texte || "";
+  $("b-stats").textContent = vide ? "Préparer le résumé" : "Actualiser";
+  if (vide) annoncer("Pas encore de geste dans les journaux : rien à résumer.");
+  else $("stats-apercu").focus();
+}
+function recevoirCopie(ok) {
+  if (!ok) { annoncer("Le résumé n'a pas pu être copié.", true); return; }
+  if (statsPartager) { envoyer({ t: "ouvrir", quoi: "statistiques" }); annoncer("Résumé copié : collez-le dans le formulaire GitHub qui s'ouvre."); }
+  else annoncer("Résumé copié.");
+}
 
 function afficherEtat() {
   const pause = !!(etatAgent && etatAgent.pause);
@@ -1224,6 +1256,8 @@ function recevoir(m) {
     else if (m.etat === "erreur") annoncer("Mise à jour : " + m.erreur + ".", true);
     envoyer({ t: "etat" });
   }
+  else if (m.t === "statistiques") recevoirStatistiques(m.texte);
+  else if (m.t === "copie") recevoirCopie(!!m.ok);
   else if (m.t === "aller-maj") { montrer("general"); $("ligne-maj").scrollIntoView({ block: "center" }); $("b-maj-installer").hidden ? $("b-maj-chercher").focus() : $("b-maj-installer").focus(); }
   else if (m.t === "annonce") { if (m.donnees && m.donnees.texte) annoncer(m.donnees.texte, !!m.donnees.erreur); envoyer({ t: "etat" }); }  // un changement d'état de l'agent (pause…)
   else if (m.t === "theme") document.documentElement.classList.toggle("mica", !!m.mica);  // Mica Alt derrière le shell

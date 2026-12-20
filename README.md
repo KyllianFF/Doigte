@@ -57,6 +57,8 @@ Paramètres › Applications › Applications installées › Doigté › Désin
 
 Doigté fonctionne entièrement sur votre PC. Il n'envoie rien, à une exception près : la vérification des mises à jour, qui télécharge `maj.json` depuis GitHub. Ses journaux, rangés dans `%APPDATA%\Doigte`, ne contiennent jamais le titre de vos fenêtres.
 
+Pour aider le projet, Général › Aider le projet prépare un résumé anonyme de vos gestes (des nombres par geste et par endroit, sans programme, fenêtre ni règle). Vous le relisez, puis vous décidez de le coller ou non dans un ticket GitHub : Doigté ne l'envoie jamais lui-même.
+
 ## Compiler
 
 Avec Visual Studio Build Tools (charge de travail C++) et PowerShell 7 :

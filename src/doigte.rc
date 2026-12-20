@@ -1,2 +1,10 @@
 // Doigté : l'icône des exécutables (générée par DoigteProto.exe --exporter-icones src\icones).
 101 ICON "icones\\doigte.ico"
+#ifdef DOIGTE_AGENT
+#define DOIGTE_DESCRIPTION "Doigté : gestes au pavé tactile"
+#define DOIGTE_FICHIER "DoigteAgent.exe"
+#else
+#define DOIGTE_DESCRIPTION "Doigté : prototype en console"
+#define DOIGTE_FICHIER "DoigteProto.exe"
+#endif
+#include "versioninfo.rc2"

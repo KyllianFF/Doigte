@@ -10,7 +10,7 @@ $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 New-Item -ItemType Directory -Force (Join-Path $ici 'bin'), (Join-Path $ici 'bin\agent'), (Join-Path $ici 'bin\reglages') | Out-Null
 
 # L'icône des exécutables (src\icones\doigte.ico, régénérée par « DoigteProto.exe --exporter-icones src\icones »).
-cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /fo bin\doigte.res src\doigte.rc"
+cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /c 65001 /fo bin\doigte.res src\doigte.rc && rc /nologo /c 65001 /d DOIGTE_AGENT /fo bin\agent\doigte.res src\doigte.rc"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de l'icône." }
 # Les mises à jour (src\maj.h). La source : $env:DOIGTE_SOURCE_MAJ si elle est donnée, sinon le maj.json de la
 # dernière release du dépôt. Les clés publiques qui vérifient les installeurs : cles\doigte-publique.pem et
@@ -26,7 +26,7 @@ if (-not $cle) { Write-Host "Attention : cles\doigte-publique.pem absente : ce D
 $commun = '/nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /I bin src\doigte_proto.cpp bin\doigte.res'
 cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && cl $commun /Fo:bin\ /Fe:bin\DoigteProto.exe /link /SUBSYSTEM:CONSOLE"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation du prototype." }
-cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && cl $commun /DDOIGTE_AGENT /Fo:bin\agent\ /Fe:bin\DoigteAgent.exe /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
+cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && cl $($commun.Replace('bin\doigte.res', 'bin\agent\doigte.res')) /DDOIGTE_AGENT /Fo:bin\agent\ /Fe:bin\DoigteAgent.exe /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de l'agent." }
 
 # La page des réglages : la table des icônes (icones.h, la même que la bulle et le menu) y est injectée.
@@ -39,7 +39,7 @@ if (-not $page.Contains('/*ICONES*/{}')) { throw "Repère /*ICONES*/{} absent de
 
 # La fenêtre de réglages : WebView2 (kit copié dans tiers\webview2), page intégrée en ressource.
 $wv = 'tiers\webview2'
-cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /fo bin\reglages\reglages.res src\reglages.rc && cl /nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /DUNICODE /D_UNICODE /I bin /I $wv\include src\reglages.cpp bin\reglages\reglages.res /Fo:bin\reglages\ /Fe:bin\DoigteReglages.exe /link /SUBSYSTEM:WINDOWS $wv\x64\WebView2LoaderStatic.lib user32.lib gdi32.lib ole32.lib shell32.lib advapi32.lib comdlg32.lib dwmapi.lib version.lib"
+cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /c 65001 /fo bin\reglages\reglages.res src\reglages.rc && cl /nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /DUNICODE /D_UNICODE /I bin /I $wv\include src\reglages.cpp bin\reglages\reglages.res /Fo:bin\reglages\ /Fe:bin\DoigteReglages.exe /link /SUBSYSTEM:WINDOWS $wv\x64\WebView2LoaderStatic.lib user32.lib gdi32.lib ole32.lib shell32.lib advapi32.lib comdlg32.lib dwmapi.lib version.lib"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de la fenêtre de réglages." }
 Write-Host "Compilé : $ici\bin\DoigteProto.exe, $ici\bin\DoigteAgent.exe et $ici\bin\DoigteReglages.exe"
 
@@ -56,7 +56,7 @@ Signer @('bin\DoigteAgent.exe', 'bin\DoigteReglages.exe')
 
 # L'installeur : un seul fichier, qui intègre l'agent et la fenêtre de réglages (src\installeur.rc).
 New-Item -ItemType Directory -Force (Join-Path $ici 'bin\installeur') | Out-Null
-cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /fo bin\installeur\installeur.res src\installeur.rc && cl /nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /DUNICODE /D_UNICODE src\installeur.cpp bin\installeur\installeur.res /Fo:bin\installeur\ /Fe:bin\DoigteInstallation.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:NO user32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib comctl32.lib"
+cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /c 65001 /fo bin\installeur\installeur.res src\installeur.rc && cl /nologo /utf-8 /std:c++20 /EHsc /O2 /MT /W4 /permissive- /DUNICODE /D_UNICODE src\installeur.cpp bin\installeur\installeur.res /Fo:bin\installeur\ /Fe:bin\DoigteInstallation.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:NO user32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib comctl32.lib"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de l'installeur." }
 Signer @('bin\DoigteInstallation.exe')
 Write-Host "Installeur : $ici\bin\DoigteInstallation.exe$(if ($env:DOIGTE_CERTIFICAT) { ' (signé)' } else { ' (non signé : DOIGTE_CERTIFICAT absent)' })"

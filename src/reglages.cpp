@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <share.h>
+#include <map>
 #include <set>
 #include <string>
 #include <memory>
@@ -253,6 +254,119 @@ void travaillerMaj(bool installer) {
     journal("mise à jour : " + rep);
     versPageDepuisFil(rep);
   }).detach();
+}
+
+// ---- Statistiques anonymes (phase Bêta) ----------------------------------------------------------------------
+// Rien n'est envoyé tout seul : sur demande, Doigté résume ses journaux, la personne relit le texte, puis choisit
+// de le copier dans un ticket GitHub. Le résumé ne garde que des catégories et des nombres : ni programme, ni titre
+// de fenêtre, ni nom de règle, ni heure (les actions inconnues deviennent « autre »).
+std::vector<std::string> champsCsv(const std::string& ligne) {
+  std::vector<std::string> c;
+  size_t d = 0;
+  for (size_t p; (p = ligne.find(';', d)) != std::string::npos; d = p + 1) c.push_back(ligne.substr(d, p - d));
+  c.push_back(ligne.substr(d));
+  if (!c.empty() && !c.back().empty() && c.back().back() == '\r') c.back().pop_back();
+  return c;
+}
+std::string categorieAction(const std::string& a) {
+  auto debut = [&](const char* p) { return a.rfind(p, 0) == 0; };
+  if (debut("aucune")) {
+    if (a.find("annulé") != std::string::npos) return "sans effet : geste annulé ou trop petit";
+    if (a.find("pas de règle") != std::string::npos) return "sans effet : pas de règle à cet endroit";
+    if (a.find("F11") != std::string::npos) return "sans effet : application hors liste F11";
+    return "sans effet : autre raison";
+  }
+  static const char* connues[] = {"réduire", "agrandir", "moitié gauche", "moitié droite", "taille d'avant", "plein écran",
+                                  "quitter le plein écran", "sortir du plein écran", "fermer", "forcer la fermeture",
+                                  "touches", "lancer", "ouvrir", "macro"};
+  for (const char* k : connues)
+    if (debut(k)) return std::string(k) == "ouvrir" ? "rouvrir depuis la barre des tâches" : k;
+  return "autre";
+}
+std::string versionWindows() {
+  wchar_t v[64], b[16];
+  DWORD t = sizeof v, u = 0, tu = sizeof u, tb = sizeof b;
+  std::string r = "Windows";
+  const wchar_t* cle = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+  if (RegGetValueW(HKEY_LOCAL_MACHINE, cle, L"DisplayVersion", RRF_RT_REG_SZ, nullptr, v, &t) == ERROR_SUCCESS) r += " " + utf8(v);
+  if (RegGetValueW(HKEY_LOCAL_MACHINE, cle, L"CurrentBuild", RRF_RT_REG_SZ, nullptr, b, &tb) == ERROR_SUCCESS) {
+    r += " (build " + utf8(b);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, cle, L"UBR", RRF_RT_REG_DWORD, nullptr, &u, &tu) == ERROR_SUCCESS) r += "." + std::to_string(u);
+    r += ")";
+  }
+  return r;
+}
+std::string rapportStatistiques() {
+  std::string texte;
+  if (!lireFichier(fichierDonnees(L"journal_gestes_v4.csv"), texte) || texte.empty())
+    return "";
+  static const std::set<std::string> GESTES = {"aucun", "glisser vers le haut", "glisser vers le bas", "glisser à gauche",
+                                               "glisser à droite", "pincer", "resserrer (2e cran)", "écarter",
+                                               "toucher", "toucher long"};
+  static const std::set<std::string> ZONES_CONNUES = {"barre de titre", "haut du plein écran", "barre des tâches", "bureau",
+                                              "application", "partout"};
+  std::map<std::string, int> combos, sansEffet;
+  std::vector<double> durees, analyses;
+  std::string premier, dernier;
+  int total = 0, reconnus = 0;
+  size_t d = 0;
+  for (size_t p; d < texte.size(); d = p + 1) {
+    p = texte.find('\n', d);
+    if (p == std::string::npos) p = texte.size();
+    auto c = champsCsv(texte.substr(d, p - d));
+    if (c.size() < 17 || c[1] == "doigts" || c[0].size() < 10 || !isdigit(static_cast<unsigned char>(c[0][0]))) continue;
+    total++;
+    if (premier.empty()) premier = c[0].substr(0, 10);
+    dernier = c[0].substr(0, 10);
+    std::string action = categorieAction(c[16]);
+    if (action.rfind("sans effet", 0) == 0) { sansEffet[action.substr(13)]++; continue; }
+    reconnus++;
+    std::string geste = GESTES.count(c[2]) ? c[2] : "autre", zone = ZONES_CONNUES.count(c[3]) ? c[3] : "autre";
+    std::string doigts = c[1].size() == 1 && c[1][0] >= '1' && c[1][0] <= '5' ? c[1] : "?";
+    combos[doigts + " doigts · " + geste + " · " + zone + " → " + action]++;
+    durees.push_back(atof(c[12].c_str()));
+    analyses.push_back(atof(c[14].c_str()));
+  }
+  if (!total) return "";
+  auto mediane = [](std::vector<double> v) {
+    if (v.empty()) return 0.0;
+    std::sort(v.begin(), v.end());
+    return v[v.size() / 2];
+  };
+  char ligne[256];
+  std::string r = "Doigté " DOIGTE_VERSION_A " · " + versionWindows() + "\n";
+  r += "Période : " + premier + " → " + dernier + " · " + std::to_string(total) + " gestes, dont " + std::to_string(reconnus) + " suivis d'une action\n\n";
+  r += "Gestes suivis d'une action :\n";
+  std::vector<std::pair<int, std::string>> tri;
+  for (auto& [k, n] : combos) tri.push_back({n, k});
+  std::sort(tri.rbegin(), tri.rend());
+  for (auto& [n, k] : tri) r += "  " + std::to_string(n) + " × " + k + "\n";
+  if (!sansEffet.empty()) {
+    r += "\nGestes sans effet :\n";
+    for (auto& [k, n] : sansEffet) r += "  " + std::to_string(n) + " × " + k + "\n";
+  }
+  snprintf(ligne, sizeof ligne, "\nDurée médiane d'un geste : %.0f ms · analyse : %.1f µs par trame (médiane)\n", mediane(durees), mediane(analyses));
+  r += ligne;
+  std::string conso;
+  if (lireFichier(fichierDonnees(L"conso_minutes.csv"), conso)) {
+    std::vector<double> coeur, memoire;
+    size_t e = 0;
+    for (size_t p; e < conso.size(); e = p + 1) {
+      p = conso.find('\n', e);
+      if (p == std::string::npos) p = conso.size();
+      auto c = champsCsv(conso.substr(e, p - e));
+      if (c.size() < 8 || !isdigit(static_cast<unsigned char>(c[0].empty() ? 'x' : c[0][0]))) continue;
+      coeur.push_back(atof(c[5].c_str()));
+      memoire.push_back(atof(c[6].c_str()));
+    }
+    if (!coeur.empty()) {
+      double somme = 0;
+      for (double x : coeur) somme += x;
+      snprintf(ligne, sizeof ligne, "Processeur : %.3f %% d'un cœur en moyenne · mémoire : %.1f Mo (médiane)\n", somme / coeur.size(), mediane(memoire));
+      r += ligne;
+    }
+  }
+  return r;
 }
 
 void envoyerEtat() {
@@ -515,6 +629,22 @@ void surMessagePage(const std::string& texte) {
     g_essaiEnAttente = m.texte("regle");
     ShowWindow(g_fen, SW_MINIMIZE);
     SetTimer(g_fen, 7, 600, nullptr);
+  } else if (t == "statistiques") {  // le résumé anonyme, à relire dans la page
+    versPage("{\"t\":\"statistiques\",\"texte\":" + jsonTexte(rapportStatistiques()) + "}");
+  } else if (t == "copier") {  // presse-papiers de Windows (la page n'y a pas accès elle-même)
+    std::wstring w = maj::large(m.texte("texte"));
+    bool ok = false;
+    if (OpenClipboard(g_fen)) {
+      EmptyClipboard();
+      if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (w.size() + 1) * sizeof(wchar_t))) {
+        memcpy(GlobalLock(h), w.c_str(), (w.size() + 1) * sizeof(wchar_t));
+        GlobalUnlock(h);
+        ok = SetClipboardData(CF_UNICODETEXT, h) != nullptr;
+        if (!ok) GlobalFree(h);
+      }
+      CloseClipboard();
+    }
+    versPage(std::string("{\"t\":\"copie\",\"ok\":") + (ok ? "true" : "false") + "}");
   } else if (t == "maj-chercher" || t == "maj-installer") {
     travaillerMaj(t == "maj-installer");
   } else if (t == "sans-echec") {  // « Réactiver les gestes de fermeture » (mode sans échec)
@@ -574,6 +704,8 @@ void surMessagePage(const std::string& texte) {
     if (quoi == "pave") ShellExecuteW(nullptr, L"open", L"ms-settings:devices-touchpad", nullptr, nullptr, SW_SHOWNORMAL);
     else if (quoi == "fichier") ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + g_chemin + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
     else if (quoi == "dossier") ShellExecuteW(nullptr, L"open", dossierDonnees().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    else if (quoi == "statistiques")  // le formulaire de ticket du dépôt : la personne y colle le résumé qu'elle a relu
+      ShellExecuteW(nullptr, L"open", L"https://github.com/KyllianFF/Doigte/issues/new?template=statistiques.yml", nullptr, nullptr, SW_SHOWNORMAL);
   }
 }
 

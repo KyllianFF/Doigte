@@ -205,7 +205,7 @@ bool inscrire() {
   swprintf_s(date, L"%04d%02d%02d", t.wYear, t.wMonth, t.wDay);
   texte(L"DisplayName", L"Doigté");
   texte(L"DisplayVersion", DOIGTE_VERSION);
-  texte(L"Publisher", L"Doigté");
+  texte(L"Publisher", DOIGTE_EDITEUR);
   texte(L"DisplayIcon", g.agent() + L",0");
   texte(L"InstallLocation", g.programme);
   texte(L"InstallDate", date);

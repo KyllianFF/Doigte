@@ -3,3 +3,6 @@
 201 RCDATA "..\\bin\\DoigteAgent.exe"
 202 RCDATA "..\\bin\\DoigteReglages.exe"
 1 24 "installeur.manifest"
+#define DOIGTE_DESCRIPTION "Doigté : installation"
+#define DOIGTE_FICHIER "DoigteInstallation.exe"
+#include "versioninfo.rc2"
