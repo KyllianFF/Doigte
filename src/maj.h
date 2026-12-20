@@ -213,10 +213,11 @@ inline std::string sha256(const std::wstring& chemin) {
 
 inline bool cleIntegree() { return DOIGTE_CLE_PUBLIQUE[0] != 0; }
 
-// Vrai si « signature » (base64) est la signature RSA SHA-256 de ce fichier par la clé privée qui correspond à la
-// clé publique intégrée (PEM « BEGIN PUBLIC KEY »). C'est ce que produit :
-//   openssl dgst -sha256 -sign doigte-prive.pem -out DoigteInstallation.exe.sig DoigteInstallation.exe
-inline bool signatureValable(const std::wstring& chemin, const std::string& signatureBase64, const char* clePem = DOIGTE_CLE_PUBLIQUE) {
+// Vrai si « signature » (base64) est la signature RSA SHA-256 de ce fichier par la clé privée qui correspond à cette
+// clé publique (un seul bloc PEM « BEGIN PUBLIC KEY »). C'est ce que produit :
+//   openssl dgst -sha256 -sign doigte-prive-1.pem -out DoigteInstallation.exe.sig DoigteInstallation.exe
+inline bool signatureValableUne(const std::wstring& chemin, const std::string& signatureBase64, const std::string& clePemStr) {
+  const char* clePem = clePemStr.c_str();
   auto decoder = [](const std::string& texte, DWORD format, std::vector<BYTE>& sortie) {
     DWORD n = 0;
     if (!CryptStringToBinaryA(texte.c_str(), DWORD(texte.size()), format, nullptr, &n, nullptr, nullptr) || !n) return false;
@@ -242,6 +243,18 @@ inline bool signatureValable(const std::wstring& chemin, const std::string& sign
   }
   LocalFree(info);
   return ok;
+}
+
+// Les clés intégrées : la principale et celle de secours (cles\*.pem, mises bout à bout par build.ps1). Une
+// signature est acceptée si l'une d'elles la vérifie : perdre la clé principale n'arrête pas les mises à jour.
+inline bool signatureValable(const std::wstring& chemin, const std::string& signatureBase64, const char* cles = DOIGTE_CLE_PUBLIQUE) {
+  const std::string tout = cles ? cles : "", debut = "-----BEGIN PUBLIC KEY-----", fin = "-----END PUBLIC KEY-----";
+  for (size_t p = tout.find(debut); p != std::string::npos; p = tout.find(debut, p + 1)) {
+    size_t q = tout.find(fin, p);
+    if (q == std::string::npos) break;
+    if (signatureValableUne(chemin, signatureBase64, tout.substr(p, q + fin.size() - p))) return true;
+  }
+  return false;
 }
 
 // Télécharge l'installeur annoncé et le vérifie. Rend son chemin, ou vide avec l'erreur.

@@ -5,7 +5,7 @@ Publie une version de Doigté dans les Releases GitHub, en deux temps, avec une 
      Vérifie le dépôt, compile, copie l'installeur dans dist\ et affiche la commande de signature.
   2. Le mainteneur signe dist\DoigteInstallation.exe avec sa clé privée (commande affichée à l'étape 1).
   3. .\scripts\publier.ps1 -Version 0.1.1 -Etape publier
-     Vérifie la signature avec cles\doigte-publique.pem, écrit dist\maj.json, crée le tag et la release.
+     Vérifie la signature avec les clés de cles\, écrit dist\maj.json, crée le tag et la release.
 
 -Local : étape « publier » sans tag ni release (essai du manifeste).
 Prérequis : PowerShell 7, git, gh (connecté), openssl (fourni avec Git pour Windows), Visual Studio Build Tools.
@@ -22,6 +22,7 @@ $dist = Join-Path $racine 'dist'
 $exe = Join-Path $dist 'DoigteInstallation.exe'
 $sig = "$exe.sig"
 $pem = Join-Path $racine 'cles\doigte-publique.pem'
+$pemSecours = Join-Path $racine 'cles\doigte-publique-secours.pem'
 $tag = "v$Version"
 # OpenSSL : celui du PATH, sinon celui de Git pour Windows.
 $openssl = (Get-Command openssl -ErrorAction SilentlyContinue).Source
@@ -54,7 +55,9 @@ if ($Etape -eq 'preparer') {
   Write-Host "SHA-256 : $empreinte"
   Write-Host ""
   Write-Host "Signez-le maintenant (votre phrase de passe sera demandée) :"
-  Write-Host "  & `"$openssl`" dgst -sha256 -sign `"<dossier de votre clé>\doigte-prive.pem`" -out `"$sig`" `"$exe`"" -ForegroundColor Cyan
+  $privee = if ($env:DOIGTE_CLE_PRIVEE) { $env:DOIGTE_CLE_PRIVEE } else { "<dossier de votre clé>\doigte-prive-1.pem" }
+  Write-Host "  & `"$openssl`" dgst -sha256 -sign `"$privee`" -out `"$sig`" `"$exe`"" -ForegroundColor Cyan
+  Write-Host "  (clé principale ; doigte-prive-2.pem seulement si la principale est perdue)"
   Write-Host ""
   Write-Host "Puis : .\scripts\publier.ps1 -Version $Version -Etape publier"
   exit 0
@@ -64,9 +67,14 @@ if ($Etape -eq 'preparer') {
 if (-not (Test-Path $exe) -or -not (Test-Path $sig)) { Arreter "dist\DoigteInstallation.exe ou sa signature .sig manque : refaites l'étape « preparer » puis signez." }
 if ((Get-Content (Join-Path $dist 'version.txt')) -ne $Version) { Arreter "dist\ contient une autre version : refaites l'étape « preparer »." }
 if (-not $openssl) { Arreter "OpenSSL introuvable : installez Git pour Windows." }
-$verif = & $openssl dgst -sha256 -verify $pem -signature $sig $exe 2>&1
-if ($LASTEXITCODE -ne 0 -or "$verif" -notmatch 'Verified OK') { Arreter "la signature ne correspond pas à cles\doigte-publique.pem ($verif)." }
-Write-Host "Signature vérifiée avec cles\doigte-publique.pem." -ForegroundColor Green
+$cleOk = $null
+foreach ($p in @($pem, $pemSecours) | Where-Object { Test-Path $_ }) {
+  $verif = & $openssl dgst -sha256 -verify $p -signature $sig $exe 2>&1
+  if ($LASTEXITCODE -eq 0 -and "$verif" -match 'Verified OK') { $cleOk = Split-Path -Leaf $p; break }
+}
+if (-not $cleOk) { Arreter "la signature ne correspond à aucune des clés de cles\ (principale ni secours)." }
+Write-Host "Signature vérifiée avec cles\$cleOk." -ForegroundColor Green
+if ($cleOk -ne 'doigte-publique.pem') { Write-Host "Attention : signé avec la clé de secours. Voir SECURITY.md si la principale est perdue." -ForegroundColor Yellow }
 
 $resume = (($section -split "`n") | Where-Object { $_ -match '^\s*[-*] ' } | Select-Object -First 1) -replace '^\s*[-*]\s*', '' -replace '\*\*', ''
 $manifeste = [ordered]@{
@@ -85,7 +93,7 @@ $section
 ``````
 openssl dgst -sha256 -verify doigte-publique.pem -signature DoigteInstallation.exe.sig DoigteInstallation.exe
 ``````
-La clé publique est [cles/doigte-publique.pem](https://github.com/$Depot/blob/main/cles/doigte-publique.pem). SHA-256 : ``$($manifeste.sha256)``.
+Clé publique : [cles/doigte-publique.pem](https://github.com/$Depot/blob/main/cles/doigte-publique.pem) (secours : [doigte-publique-secours.pem](https://github.com/$Depot/blob/main/cles/doigte-publique-secours.pem)). SHA-256 : ``$($manifeste.sha256)``.
 "@
 Set-Content (Join-Path $dist 'notes.md') $notes -Encoding utf8NoBOM
 Write-Host "Manifeste : $(Join-Path $dist 'maj.json')"

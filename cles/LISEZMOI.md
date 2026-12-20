@@ -1,8 +1,15 @@
 # Clés
 
-`doigte-publique.pem` est la clé publique du projet. Elle sert à deux choses :
+Les deux clés publiques du projet (RSA-3072) :
 
-- `build.ps1` l'intègre à chaque Doigté, et le service de mise à jour ne fait confiance qu'à elle ;
-- chacun peut vérifier un téléchargement avec elle (voir le [README](../README.md#vérifier-un-téléchargement)).
+| Fichier | Rôle |
+|---|---|
+| `doigte-publique.pem` | Principale : signe chaque version. |
+| `doigte-publique-secours.pem` | Secours : ne sert que si la principale est perdue ou compromise. |
 
-La clé privée correspondante n'est **jamais** dans ce dépôt. Pour la procédure, voir [SECURITY.md](../SECURITY.md).
+Elles servent à deux choses :
+
+- `build.ps1` les intègre à chaque Doigté, et le service de mise à jour n'accepte qu'un installeur signé par l'une d'elles ;
+- chacun peut vérifier un téléchargement avec elles (voir le [README](../README.md#vérifier-un-téléchargement)).
+
+Les clés privées ne sont **jamais** dans ce dépôt. Voir [SECURITY.md](../SECURITY.md#le-modèle-de-signature) pour ce qui se passe si une clé est perdue.

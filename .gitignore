@@ -10,11 +10,12 @@ dist/
 essais/
 *.log
 
-# Clés : seule la clé publique du projet est versionnée
+# Clés : seules les deux clés publiques du projet sont versionnées
 *.pem
 *.pfx
 *.key
 !cles/doigte-publique.pem
+!cles/doigte-publique-secours.pem
 
 # Divers
 *.tmp

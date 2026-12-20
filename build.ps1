@@ -13,13 +13,13 @@ New-Item -ItemType Directory -Force (Join-Path $ici 'bin'), (Join-Path $ici 'bin
 cmd /c "`"$vcvars`" >nul && cd /d `"$ici`" && rc /nologo /fo bin\doigte.res src\doigte.rc"
 if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de l'icône." }
 # Les mises à jour (src\maj.h). La source : $env:DOIGTE_SOURCE_MAJ si elle est donnée, sinon le maj.json de la
-# dernière release du dépôt. La clé publique qui vérifie les installeurs : cles\doigte-publique.pem (sans elle,
-# ce Doigté n'installera aucune mise à jour).
+# dernière release du dépôt. Les clés publiques qui vérifient les installeurs : cles\doigte-publique.pem et
+# cles\doigte-publique-secours.pem (sans elles, ce Doigté n'installera aucune mise à jour).
 $sourceMaj = if ($null -ne $env:DOIGTE_SOURCE_MAJ) { $env:DOIGTE_SOURCE_MAJ } else { 'https://github.com/KyllianFF/Doigte/releases/latest/download/maj.json' }
 $sourceMaj = $sourceMaj.Replace('\', '\\').Replace('"', '\"')
 [IO.File]::WriteAllText((Join-Path $ici 'bin\source_maj.h'), "#pragma once`r`n#define DOIGTE_SOURCE_MAJ L`"$sourceMaj`"`r`n", (New-Object Text.UTF8Encoding $false))
-$pem = Join-Path $ici 'cles\doigte-publique.pem'
-$cle = if (Test-Path $pem) { ((Get-Content $pem) | Where-Object { $_ } | ForEach-Object { $_.Trim() + '\n' }) -join '' } else { '' }
+$pems = @('doigte-publique.pem', 'doigte-publique-secours.pem') | ForEach-Object { Join-Path $ici "cles\$_" } | Where-Object { Test-Path $_ }  # la principale, puis celle de secours
+$cle = (($pems | ForEach-Object { Get-Content $_ }) | Where-Object { $_ } | ForEach-Object { $_.Trim() + '\n' }) -join ''
 if ($cle -and $cle -notmatch '^-----BEGIN PUBLIC KEY-----') { throw "cles\doigte-publique.pem n'est pas une clé publique (BEGIN PUBLIC KEY attendu)." }
 [IO.File]::WriteAllText((Join-Path $ici 'bin\cle_publique.h'), "#pragma once`r`n#define DOIGTE_CLE_PUBLIQUE `"$cle`"`r`n", (New-Object Text.UTF8Encoding $false))
 if (-not $cle) { Write-Host "Attention : cles\doigte-publique.pem absente : ce Doigté n'installera aucune mise à jour." }

@@ -43,11 +43,11 @@ Chaque release contient `DoigteInstallation.exe.sig`, sa signature par la clé d
 openssl dgst -sha256 -verify doigte-publique.pem -signature DoigteInstallation.exe.sig DoigteInstallation.exe
 ```
 
-`Verified OK` : le fichier est celui publié par le projet. La clé publique est [`cles/doigte-publique.pem`](cles/doigte-publique.pem). Si PowerShell ne reconnaît pas `openssl`, lancez d'abord `Set-Alias openssl "C:\Program Files\Git\ucrt64\bin\openssl.exe"`.
+`Verified OK` : le fichier est celui publié par le projet. La clé publique est [`cles/doigte-publique.pem`](cles/doigte-publique.pem) ; si la release indique « signé avec la clé de secours », utilisez [`cles/doigte-publique-secours.pem`](cles/doigte-publique-secours.pem). Si PowerShell ne reconnaît pas `openssl`, lancez d'abord `Set-Alias openssl "C:\Program Files\Git\ucrt64\bin\openssl.exe"`.
 
 ## Mises à jour
 
-Doigté vérifie une fois par jour s'il existe une nouvelle release. Quand c'est le cas, le menu de l'icône et la page Général › Mises à jour la proposent. Avant d'ouvrir l'installeur téléchargé, Doigté vérifie son empreinte SHA-256 et sa signature avec la clé publique intégrée. **Un installeur qui n'est pas signé par la clé du projet n'est jamais ouvert.** Rien ne s'installe sans votre accord.
+Doigté vérifie une fois par jour s'il existe une nouvelle release. Quand c'est le cas, le menu de l'icône et la page Général › Mises à jour la proposent. Avant d'ouvrir l'installeur téléchargé, Doigté vérifie son empreinte SHA-256 et sa signature avec les clés publiques intégrées. **Un installeur qui n'est pas signé par une clé du projet n'est jamais ouvert.** Rien ne s'installe sans votre accord.
 
 ## Désinstaller
 
