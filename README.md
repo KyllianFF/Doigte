@@ -43,7 +43,7 @@ Chaque release contient `DoigteInstallation.exe.sig`, sa signature par la clé d
 openssl dgst -sha256 -verify doigte-publique.pem -signature DoigteInstallation.exe.sig DoigteInstallation.exe
 ```
 
-`Verified OK` : le fichier est celui publié par le projet. La clé publique est [`cles/doigte-publique.pem`](cles/doigte-publique.pem).
+`Verified OK` : le fichier est celui publié par le projet. La clé publique est [`cles/doigte-publique.pem`](cles/doigte-publique.pem). Si PowerShell ne reconnaît pas `openssl`, lancez d'abord `Set-Alias openssl "C:\Program Files\Git\ucrt64\bin\openssl.exe"`.
 
 ## Mises à jour
 

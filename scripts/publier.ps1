@@ -23,6 +23,9 @@ $exe = Join-Path $dist 'DoigteInstallation.exe'
 $sig = "$exe.sig"
 $pem = Join-Path $racine 'cles\doigte-publique.pem'
 $tag = "v$Version"
+# OpenSSL : celui du PATH, sinon celui de Git pour Windows.
+$openssl = (Get-Command openssl -ErrorAction SilentlyContinue).Source
+if (-not $openssl) { $openssl = @("$env:ProgramFiles\Git\ucrt64\bin\openssl.exe", "$env:ProgramFiles\Git\mingw64\bin\openssl.exe", "$env:ProgramFiles\Git\usr\bin\openssl.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
 
 function Arreter($texte) { Write-Host "Arrêt : $texte" -ForegroundColor Red; exit 1 }
 
@@ -51,7 +54,7 @@ if ($Etape -eq 'preparer') {
   Write-Host "SHA-256 : $empreinte"
   Write-Host ""
   Write-Host "Signez-le maintenant (votre phrase de passe sera demandée) :"
-  Write-Host "  openssl dgst -sha256 -sign `"<dossier de votre clé>\doigte-prive.pem`" -out `"$sig`" `"$exe`"" -ForegroundColor Cyan
+  Write-Host "  & `"$openssl`" dgst -sha256 -sign `"<dossier de votre clé>\doigte-prive.pem`" -out `"$sig`" `"$exe`"" -ForegroundColor Cyan
   Write-Host ""
   Write-Host "Puis : .\scripts\publier.ps1 -Version $Version -Etape publier"
   exit 0
@@ -60,7 +63,8 @@ if ($Etape -eq 'preparer') {
 # Étape « publier »
 if (-not (Test-Path $exe) -or -not (Test-Path $sig)) { Arreter "dist\DoigteInstallation.exe ou sa signature .sig manque : refaites l'étape « preparer » puis signez." }
 if ((Get-Content (Join-Path $dist 'version.txt')) -ne $Version) { Arreter "dist\ contient une autre version : refaites l'étape « preparer »." }
-$verif = & openssl dgst -sha256 -verify $pem -signature $sig $exe 2>&1
+if (-not $openssl) { Arreter "OpenSSL introuvable : installez Git pour Windows." }
+$verif = & $openssl dgst -sha256 -verify $pem -signature $sig $exe 2>&1
 if ($LASTEXITCODE -ne 0 -or "$verif" -notmatch 'Verified OK') { Arreter "la signature ne correspond pas à cles\doigte-publique.pem ($verif)." }
 Write-Host "Signature vérifiée avec cles\doigte-publique.pem." -ForegroundColor Green
 
