@@ -1,0 +1,4 @@
+// Doigté : la fenêtre de réglages. La page est celle de src\reglages.html, avec la table des icônes
+// injectée par build.ps1 (bin\reglages\reglages.html).
+1 RCDATA "..\\bin\\reglages\\reglages.html"
+101 ICON "icones\\doigte.ico"

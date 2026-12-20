@@ -1,0 +1,22 @@
+# Sorties de compilation et de publication
+bin/
+dist/
+*.obj
+*.res
+*.pdb
+*.ilk
+
+# Journaux et essais (données d'usage personnelles)
+essais/
+*.log
+
+# Clés : seule la clé publique du projet est versionnée
+*.pem
+*.pfx
+*.key
+!cles/doigte-publique.pem
+
+# Divers
+*.tmp
+*.nouveau
+.vs/

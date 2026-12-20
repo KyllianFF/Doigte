@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Faille de sécurité
+    url: https://github.com/KyllianFF/Doigte/security/advisories/new
+    about: Signalement privé. N'ouvrez pas de ticket public.

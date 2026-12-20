@@ -1,0 +1,1811 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Doigté · Réglages</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<style>
+/* Doigté · réglages. Finition « natif Windows 11 » :
+   un shell en Mica Alt (barre latérale et en-tête), un plan de contenu opaque à coin arrondi, des surfaces
+   uniques séparées par des filets, un seul accent. Les animations ne touchent qu'à transform et opacity. */
+:root{
+  --shell:#ECEEF2;--fond:#F4F5F7;--surface:#FFFFFF;--surface2:#F8F9FA;
+  --ligne:rgba(0,0,0,.06);--bord-surface:rgba(0,0,0,.10);--bord:#E4E7EC;--bord-fort:#CFD4DC;
+  --texte:#111318;--texte2:#5B6270;--accent:#2563EB;--accent-texte:#FFFFFF;--accent-doux:rgba(37,99,235,.09);
+  --survol:rgba(17,19,24,.04);--appui:rgba(17,19,24,.07);--vert:#15803D;--ambre:#B45309;--rouge:#DC2626;
+  --rouge-doux:rgba(220,38,38,.08);--ambre-doux:rgba(217,119,6,.10);
+  --ombre:0 1px 2px rgba(17,19,24,.05);--ombre-barre:0 1px 0 var(--ligne),0 6px 14px -10px rgba(17,19,24,.22);
+  --lueur-bleue:rgba(37,99,235,.22);--lueur-verte:rgba(22,163,74,.24);
+  --mono:"Cascadia Code","Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  --courbe:cubic-bezier(.2,0,0,1);
+}
+@media (prefers-color-scheme: dark){:root{
+  --shell:#08090C;--fond:#0D0F14;--surface:#161920;--surface2:#1A1E26;
+  --ligne:rgba(255,255,255,.06);--bord-surface:rgba(255,255,255,.06);--bord:#262B36;--bord-fort:#353C4A;
+  --texte:#ECEEF2;--texte2:#9AA2AE;--accent:#4F83F1;--accent-texte:#0D0F14;--accent-doux:rgba(79,131,241,.14);
+  --survol:rgba(236,238,242,.05);--appui:rgba(236,238,242,.09);--vert:#22C55E;--ambre:#F59E0B;--rouge:#F87171;
+  --rouge-doux:rgba(248,113,113,.10);--ambre-doux:rgba(217,119,6,.14);
+  --ombre:none;--ombre-barre:0 1px 0 var(--ligne),0 8px 18px -10px rgba(0,0,0,.6);
+  --lueur-bleue:rgba(79,131,241,.26);--lueur-verte:rgba(34,197,94,.24);
+}
+.marque #logo svg{border-radius:8px;box-shadow:0 0 0 1px var(--bord-fort)}}
+*{box-sizing:border-box}
+/* Retour d'essai : au pavé, toute l'interface glissait hors de son cadre. La fenêtre, la barre
+   latérale et l'en-tête sont fixes ; seule la zone de contenu (#defile) défile, sans rien entraîner. */
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--shell)}
+/* Mica Alt (Windows 11, transparence active) : la fenêtre laisse voir le fond de Windows derrière le shell. */
+html.mica,html.mica body{background:transparent}
+body{color:var(--texte);font:14px/1.45 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;min-width:640px;caret-color:var(--accent);-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent-doux);color:inherit}
+button,input,select{font:inherit;color:inherit}
+button{cursor:default}  /* comme une application de bureau : pas de main sur les boutons */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.p{width:16px;height:16px}
+.mono,kbd{font-family:var(--mono);font-size:12.5px}
+kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border:1px solid var(--bord-fort);border-bottom-width:2px;border-radius:5px;background:var(--surface);line-height:1.5}
+/* Barres de défilement fines, aux couleurs de la page. */
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bord-fort);border:4px solid transparent;border-radius:8px;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:var(--texte2)}
+.app{display:flex;height:100vh;overflow:hidden}
+.cadre-app{flex:1;min-width:0;display:flex;flex-direction:column;height:100%}
+#bandeau-fichier:empty{display:none}
+/* Le plan de contenu : opaque, coin arrondi en haut à gauche, posé sur le shell. */
+.defile{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--fond);border-top:1px solid var(--ligne);border-left:1px solid var(--ligne);border-top-left-radius:10px}
+/* Barre latérale (shell) */
+aside{width:232px;flex:none;padding:14px 10px 12px;display:flex;flex-direction:column;gap:2px;height:100%;overflow-y:auto;overscroll-behavior:contain}
+.marque{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.marque #logo svg{width:30px;height:30px;display:block}
+.marque b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em}.marque span.v{font-size:12px;color:var(--texte2)}
+.nav{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:36px;border:none;background:none;text-align:left;padding:0 10px;border-radius:7px;color:var(--texte2);transition:background-color .12s var(--courbe),color .12s var(--courbe)}
+.nav:hover{background:var(--survol);color:var(--texte)}
+.nav:active{background:var(--appui)}
+.nav[aria-current="page"]{background:var(--surface);color:var(--texte);font-weight:600;box-shadow:var(--ombre)}
+.nav[aria-current="page"]::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+.nav[aria-current="page"] svg{color:var(--accent)}
+.etat{margin-top:auto;border:1px solid var(--ligne);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+.etat-ligne{display:flex;align-items:center;gap:8px;font-weight:600}
+.point{width:7px;height:7px;border-radius:50%;background:var(--texte2);flex:none}
+.etat small{color:var(--texte2);font-size:12px;line-height:1.6}
+.badge{margin-left:auto;font-size:11px;font-weight:600;letter-spacing:.02em;line-height:18px;padding:0 7px;border-radius:999px;color:var(--accent);background:var(--accent-doux)}
+/* En-tête (shell), fixe ; une ombre seulement quand le contenu défile dessous. */
+.barre{position:relative;z-index:2;flex:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 28px 10px 24px;transition:box-shadow .15s var(--courbe)}
+.barre.ombre{box-shadow:var(--ombre-barre)}
+.barre-titre{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.barre h1{font-size:20px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barre-actions{display:flex;align-items:center;gap:8px}
+.recherche{position:relative;display:flex;align-items:center;width:260px}
+.recherche svg{position:absolute;left:10px;color:var(--texte2);pointer-events:none}
+.recherche input[type=search]{padding-left:34px;padding-right:58px;background:var(--surface);border-color:var(--bord-surface);box-shadow:var(--ombre)}
+.recherche input::placeholder{color:var(--texte2)}
+.recherche kbd{position:absolute;right:7px;font-size:11px;line-height:1.35;color:var(--texte2);pointer-events:none;border-bottom-width:1px}
+.recherche input:focus~kbd,.recherche input:not(:placeholder-shown)~kbd{opacity:0}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 12px;border-radius:7px;border:1px solid var(--bord-fort);background:var(--surface);font-weight:500;white-space:nowrap;transition:background-color .12s var(--courbe),border-color .12s var(--courbe),transform .12s var(--courbe)}
+.btn:hover{background:var(--survol)}
+.btn:active{transform:translateY(1px)}
+.btn.prim{background:var(--accent);border-color:var(--accent);color:var(--accent-texte);font-weight:600;box-shadow:0 1px 2px rgba(37,99,235,.25)}
+.btn.prim:hover{filter:brightness(1.07)}
+.btn.fantome{border-color:transparent;background:none}
+.btn.fantome:hover{background:var(--survol)}
+.btn.danger:hover,.btn.danger.arme{color:var(--rouge);border-color:var(--rouge);background:var(--rouge-doux)}
+.btn:disabled{opacity:.45;filter:none;transform:none}
+/* Contenu */
+main{min-width:0;padding:22px 28px 48px 24px;display:flex;flex-direction:column;gap:20px;max-width:1080px}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.015em}
+h2{margin:0;font-size:14px;font-weight:600}
+.sous{margin:0;color:var(--texte2)}
+.entete{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.vue{display:flex;flex-direction:column;gap:20px}
+.vue:not([hidden]){animation:apparait .14s var(--courbe)}
+@keyframes apparait{from{opacity:0;transform:translateY(4px)}}
+.bandeau{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:10px;border:1px solid var(--ligne);background:var(--surface)}
+.bandeau .texte{flex:1;min-width:0}
+.bandeau.alerte{background:var(--ambre-doux);border-color:transparent}
+.bandeau.alerte>svg{color:var(--ambre)}
+.bandeau.erreur{background:var(--rouge-doux);border-color:transparent}
+.bandeau.erreur>svg{color:var(--rouge)}
+.bandeau .actions{display:flex;gap:8px;flex-wrap:wrap}
+/* Surfaces : une par groupe, des filets entre les lignes (plus de cartes empilées). */
+.carte,.liste{background:var(--surface);border:1px solid var(--bord-surface);border-radius:10px;box-shadow:var(--ombre)}
+.liste{overflow:hidden}
+/* Liste des gestes */
+.section{display:flex;flex-direction:column;gap:8px}
+.section-titre{display:flex;align-items:center;gap:8px;color:var(--texte2);padding:0 4px;font-size:13px}
+.section-titre h2{color:var(--texte);font-size:13px}
+.section-titre .compte{font-variant-numeric:tabular-nums}
+/* Une ligne entière ouvre l'éditeur (le bouton couvre la ligne) ; seul l'interrupteur reste à part. */
+.regle{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr) auto auto 16px;align-items:center;gap:12px;min-height:50px;padding:6px 12px 6px 14px;transition:background-color .12s var(--courbe)}
+.regle+.regle{border-top:1px solid var(--ligne)}
+.regle:hover,.regle:focus-within{background:var(--survol)}
+.regle:active{background:var(--appui)}
+.regle-ouvrir{position:absolute;inset:0;z-index:0;width:100%;border:none;background:none;padding:0;border-radius:0}
+.regle-ouvrir:focus-visible{outline:none}
+.regle:has(.regle-ouvrir:focus-visible){box-shadow:inset 0 0 0 2px var(--accent)}
+.regle .inter{position:relative;z-index:1}
+.regle .chevron{color:var(--texte2);opacity:.45;transition:opacity .12s var(--courbe),transform .12s var(--courbe)}
+.regle:hover .chevron,.regle:focus-within .chevron{opacity:1;transform:translateX(2px)}
+.regle.vient{animation:vient 1.6s var(--courbe)}
+@keyframes vient{from{background:var(--accent-doux)}to{background:transparent}}
+.morceau{display:flex;align-items:center;gap:9px;min-width:0}
+.morceau>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.morceau.geste svg{color:var(--texte2)}
+.fleche{color:var(--bord-fort)}
+.regle.eteinte .morceau{color:var(--texte2);opacity:.6}
+.tag{font-size:12px;color:var(--texte2);border:1px solid var(--bord);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.vide{padding:14px 16px;color:var(--texte2)}
+.vide-recherche{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* Interrupteur : la pastille glisse (transform), sans déplacer la mise en page. */
+.inter{width:36px;height:20px;border-radius:999px;border:1px solid var(--bord-fort);padding:0;background:var(--surface2);display:block;flex:none;position:relative;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
+.inter span{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--texte2);display:block;transition:transform .12s var(--courbe),background-color .12s var(--courbe)}
+.inter:active span{transform:scale(.88)}
+.inter[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+.inter[aria-checked="true"] span{background:#fff;transform:translateX(16px)}
+.inter[aria-checked="true"]:active span{transform:translateX(16px) scale(.88)}
+.inter:disabled{opacity:.45}
+/* Éditeur */
+.phrase{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-height:48px;padding:8px 14px;border:1px solid var(--bord-surface);border-radius:10px;background:var(--surface);box-shadow:var(--ombre);font-size:15px}
+.phrase .mot{color:var(--texte2)}
+.jeton{border:none;background:none;padding:3px 7px;border-radius:6px;color:var(--accent);font-weight:600;transition:background-color .12s var(--courbe)}
+.jeton:hover{background:var(--accent-doux)}
+.colonnes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;align-items:start}
+.colonne{padding:14px;display:flex;flex-direction:column;gap:8px;transition:box-shadow .2s var(--courbe)}
+.colonne.eclaire{box-shadow:0 0 0 2px var(--accent)}
+.colonne h2{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.colonne h2 .num{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--surface2);border:1px solid var(--ligne);font-family:var(--mono);font-size:11.5px;color:var(--texte2);font-weight:500}
+.option{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:1px solid transparent;background:none;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
+.option:hover{background:var(--survol)}
+.option[aria-pressed="true"]{background:var(--accent-doux);border-color:var(--accent)}
+.option[aria-pressed="true"] svg{color:var(--accent)}
+.option svg{color:var(--texte2)}
+.option b{display:block;font-weight:500}.option small{display:block;color:var(--texte2);font-size:12px}
+.groupe-titre{margin:8px 2px 0;font-size:12px;font-weight:600;color:var(--texte2)}
+.segments{display:flex;border:1px solid var(--bord-fort);border-radius:8px;overflow:hidden}
+.segments button{flex:1;border:none;background:var(--surface);padding:6px 10px;font-weight:500;font-variant-numeric:tabular-nums;transition:background-color .12s var(--courbe),color .12s var(--courbe)}
+.segments button+button{border-left:1px solid var(--bord-fort)}
+.segments button:hover{background:var(--survol)}
+.segments button[aria-pressed="true"]{background:var(--accent);color:var(--accent-texte)}
+.mvts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.pave{position:relative;border:1px solid var(--ligne);border-radius:10px;background:var(--surface2);padding:8px;color:var(--texte2)}
+.pave svg{display:block;width:100%;height:auto}
+.pave .grille{stroke:var(--bord);stroke-width:1}
+.pave .cadre{fill:none;stroke:var(--bord-fort);stroke-width:1.5}
+.pave .doigt{fill:var(--accent-doux);stroke:var(--accent);stroke-width:1.5}
+.pave .trace{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-dasharray:6 5;animation:trace 1.1s linear infinite}
+.pave .tete{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes trace{to{stroke-dashoffset:-22}}
+/* L'encadré « 2 Geste » capte le geste quand le pointeur est dessus. Son état d'écoute est une pastille
+   posée au bas du pavé. */
+#col-geste{transition:box-shadow .15s var(--courbe),border-color .15s var(--courbe);touch-action:none}
+#col-geste.capte{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
+.ecoute{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--texte2);min-height:20px}
+.ecoute i{width:6px;height:6px;border-radius:50%;background:var(--texte2);flex:none}
+.ecoute.active i{background:var(--accent);animation:pouls 1.4s ease-in-out infinite}
+.ecoute.active{color:var(--texte)}
+.ecoute.vu{color:var(--texte)}.ecoute.vu i{background:var(--vert)}
+@keyframes pouls{50%{opacity:.25}}
+.pave .ecoute{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:3px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--ligne);box-shadow:var(--ombre);white-space:nowrap}
+.pave .ecoute span{overflow:hidden;text-overflow:ellipsis}
+input[type=text],input[type=search],select{height:32px;padding:0 10px;border-radius:7px;border:1px solid var(--bord-fort);background:var(--surface);min-width:0;width:100%;transition:border-color .12s var(--courbe),box-shadow .12s var(--courbe)}
+input[type=text]:focus,input[type=search]:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
+input.mono{font-family:var(--mono);font-size:13px}
+label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
+.messages{display:flex;flex-direction:column;gap:6px}
+.msg{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--ligne)}
+.msg svg{margin-top:1px}
+/* Message court sur une seule ligne (conflit) : ellipse de sécurité si la fenêtre est très étroite. */
+.msg.ligne{align-items:center}.msg.ligne svg{margin-top:0}
+.msg.ligne span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg.erreur{background:var(--rouge-doux);border-color:transparent}.msg.erreur svg{color:var(--rouge)}
+.msg.attention{background:var(--ambre-doux);border-color:transparent}.msg.attention svg{color:var(--ambre)}
+.msg.info svg{color:var(--accent)}.msg.bon svg{color:var(--vert)}
+.pied{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.pied .gauche{margin-right:auto}
+/* Général : trois groupes à titre fin, chacun sur une surface. */
+.groupe-reglages{display:flex;flex-direction:column;gap:8px}
+.groupe-reglages>h2{font-size:13px;color:var(--texte2);font-weight:600;padding:0 4px}
+.reglage{display:flex;align-items:center;gap:16px;min-height:60px;padding:12px 16px}
+.reglage+.reglage{border-top:1px solid var(--ligne)}
+.admin-boutons{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:50%}
+/* Déjà en administrateur : la ligne se réduit à son titre, une pastille « Actif » et le bouton. */
+.titre-etat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pastille{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--vert);background:color-mix(in srgb,var(--vert) 12%,transparent)}
+.pastille i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.reglage.compacte{min-height:52px;padding-top:8px;padding-bottom:8px}
+.reglage.compacte p{display:none}
+.reglage .texte{flex:1;min-width:0}
+.reglage p{margin:2px 0 0;color:var(--texte2);font-size:13px;max-width:72ch}
+.reglage.bloc{flex-direction:column;align-items:stretch;gap:10px}
+.raccourci{display:inline-flex;gap:4px}
+.puces{display:flex;flex-wrap:wrap;gap:6px}
+.puce{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 8px;border-radius:999px;border:1px solid var(--bord-fort);background:var(--surface);font-size:13px;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
+.puce:hover{background:var(--survol)}
+.puce[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-doux)}
+.puce[aria-pressed="true"] svg{color:var(--accent)}
+.puce[aria-pressed="false"]{color:var(--texte2)}
+.ajout{display:flex;gap:8px;max-width:420px}
+/* Retour d'essai : en fenêtre étroite, la rangée de boutons manquait d'air. Deux groupes qui
+   passent l'un sous l'autre, chacun sur sa ligne s'il le faut. */
+.fichier{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.fichier .groupe{display:flex;flex-wrap:wrap;gap:8px}
+#fichier-chemin{overflow-wrap:anywhere}
+.fichier .groupe+.groupe{padding-left:20px;border-left:1px solid var(--ligne)}
+@media (max-width:1000px){.fichier .groupe+.groupe{padding-left:0;border-left:none}}
+/* Toast interne : en bas à droite de la fenêtre, un seul à la fois, fondu et léger glissement en 180 ms. */
+#annonce{position:fixed;right:20px;bottom:20px;z-index:10;max-width:min(420px,calc(100vw - 40px));display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--bord-surface);box-shadow:0 1px 2px rgba(17,19,24,.06),0 8px 20px -8px rgba(17,19,24,.22);font-size:13.5px;transition:opacity .18s var(--courbe),transform .18s var(--courbe)}
+#annonce.cache{opacity:0;transform:translateY(8px);pointer-events:none}
+#annonce svg{color:var(--vert);margin-top:1px}#annonce.erreur svg{color:var(--rouge)}
+/* Accueil de 60 secondes : un geste par étape, essayé n'importe où sur la fenêtre (rien n'est exécuté).
+   Mode focus (ni barre latérale ni en-tête), conteneur de 780 px, progression intégrée en haut de la carte,
+   lueur derrière le pavé (bleue à l'écoute, verte à la réussite). Seuls transform et opacity s'animent. */
+body.focus aside,body.focus .barre{display:none}
+body.focus .defile{border:none;border-radius:0}
+/* Ajustement : la scène occupe mieux une fenêtre large (pavé et titres plus grands) et se centre
+   verticalement, plutôt que de flotter en haut d'un grand vide. */
+body.focus main{margin:0 auto;width:100%;max-width:900px;min-height:100%;justify-content:center;padding:40px 24px}
+#vue-accueil .entete{align-items:center}
+#vue-accueil h1{font-size:34px;line-height:1.12;letter-spacing:-.02em}
+.accueil-carte{background:var(--surface);border:1px solid var(--bord-surface);border-radius:14px;box-shadow:0 1px 2px rgba(17,19,24,.04),0 12px 32px -18px rgba(17,19,24,.18);overflow:hidden}
+.accueil-progres{display:flex;align-items:center;gap:14px;padding:18px 32px 0}
+.accueil-points{display:flex;gap:4px;flex:1}
+.accueil-points i{position:relative;flex:1;height:3px;border-radius:2px;background:var(--bord);overflow:hidden}
+.accueil-points i::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .32s var(--courbe),opacity .32s var(--courbe)}
+.accueil-points i.cours::after{transform:scaleX(.4);opacity:.55}
+.accueil-points i.fait::after{transform:scaleX(1);opacity:1}
+.accueil-compte{font-size:12px;color:var(--texte2);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:74px;text-align:right}
+.accueil{display:grid;grid-template-columns:360px minmax(0,1fr);gap:40px;padding:28px 32px 32px;align-items:center}
+.scene{position:relative;isolation:isolate}
+.scene::before,.scene::after{content:"";position:absolute;inset:-28px;z-index:-1;border-radius:50%;opacity:0;transition:opacity .25s var(--courbe);pointer-events:none}
+.scene::before{background:radial-gradient(closest-side,var(--lueur-bleue),transparent)}
+.scene::after{background:radial-gradient(closest-side,var(--lueur-verte),transparent)}
+.scene.en-ecoute::before{opacity:1}
+.scene.reussie::before{opacity:0}.scene.reussie::after{opacity:1}
+.accueil .pave{padding:14px;transition:border-color .2s var(--courbe)}
+.scene.en-ecoute .pave{border-color:color-mix(in srgb,var(--accent) 35%,var(--ligne))}
+.scene.reussie .pave{border-color:color-mix(in srgb,var(--vert) 45%,var(--ligne))}
+.accueil .pave .trace{animation:none;opacity:.45}
+.accueil .pave .tete{opacity:.45}
+.accueil .pave .anim{animation:var(--anim) 1.9s var(--courbe) infinite}
+.accueil .pave .flotte{animation:flotter 3.6s ease-in-out infinite alternate}
+.accueil .pave .onde{fill:none;stroke:var(--vert);stroke-width:2;transform-box:fill-box;transform-origin:center;opacity:0;animation:onde .7s var(--courbe) forwards}
+.accueil .pave .onde.deux{animation-delay:.14s}
+.accueil .pave .doigt.vert{stroke:var(--vert);fill:var(--lueur-verte)}
+@keyframes glisser{0%{transform:translate(0,0);opacity:0}12%{opacity:1}68%{transform:translate(var(--dx),var(--dy));opacity:1}88%,100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes double{0%{transform:translate(0,0);opacity:0}10%{opacity:1}34%,56%{transform:translate(calc(var(--dx) * .62),calc(var(--dy) * .62));opacity:1}76%{transform:translate(var(--dx),var(--dy));opacity:1}92%,100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes flotter{from{transform:translate(-12px,7px)}to{transform:translate(12px,-7px)}}
+@keyframes onde{0%{transform:scale(1);opacity:.75}100%{transform:scale(2.6);opacity:0}}
+@keyframes rebond{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
+.accueil-corps .accueil-consigne{font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:0 0 8px;max-width:46ch;text-wrap:balance}
+.accueil-corps p{margin:0 0 10px;max-width:60ch;font-size:15px}
+.accueil-ou{color:var(--texte2)}
+.accueil-astuce{margin:4px 0 0;padding:8px 10px;border-radius:8px;background:var(--accent-doux);font-size:13px;max-width:60ch}
+.accueil .ecoute{font-size:13px;margin-top:14px;min-height:22px}
+.ecoute .coche{display:none;color:var(--vert);flex:none}
+.ecoute.ok{color:var(--vert)}.ecoute.ok i{display:none}.ecoute.ok .coche{display:block;animation:rebond .32s var(--courbe)}
+.ecoute.rate{color:var(--texte)}.ecoute.rate i{background:var(--ambre)}
+.accueil-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
+/* « Suivant » se remplit pendant la seconde avant le passage automatique. */
+.btn.avance{position:relative;overflow:hidden;isolation:isolate}
+.btn.avance .remplit{position:absolute;inset:0;background:rgba(255,255,255,.22);transform:scaleX(0);transform-origin:left;z-index:-1;animation:remplir var(--duree) linear forwards}
+@keyframes remplir{to{transform:scaleX(1)}}
+.accueil-recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;margin:4px 0 14px;padding:0;list-style:none}
+.accueil-recap li{display:flex;align-items:center;gap:9px}
+.accueil-recap li svg{color:var(--accent);flex:none}
+.accueil-urgence{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:14px 0 0;padding:9px 12px;border:1px solid var(--ligne);border-radius:8px;background:var(--surface2);font-size:13px;color:var(--texte2)}
+.accueil-urgence svg{color:var(--texte2)}
+.accueil-urgence b{color:var(--texte);font-weight:600}
+@media (max-width:860px){.accueil{grid-template-columns:1fr;padding:20px;gap:22px}.accueil .scene{max-width:300px}.accueil-progres{padding:14px 20px 0}.accueil-recap{grid-template-columns:1fr}#vue-accueil h1{font-size:26px}}
+/* Pavé miroir (demande) : au repos, le modèle en boucle ; dès qu'un doigt touche le pavé, les
+   vrais doigts et leur traînée sur un calque au-dessus ; vert à la réussite, ambre puis fondu sinon. Les
+   points bougent par transform ; le calque apparaît et s'efface par opacity. */
+.pave-dessin{position:relative}
+.pave-direct{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:0;transition:opacity .25s var(--courbe)}
+.pave.direct .pave-direct{opacity:1;transition-duration:.08s}
+.pave.direct.efface .pave-direct{opacity:0;transition-duration:.25s}
+.pave .pave-dessin>svg:first-child :is(.doigt,.trace,.tete,.onde,text){transition:opacity .2s var(--courbe)}
+.pave.direct .pave-dessin>svg:first-child :is(.doigt,.trace,.tete,.onde,text){opacity:0!important;transition-duration:.08s}
+.pave-direct .trainee{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.5;transition:stroke .15s var(--courbe)}
+.pave-direct .contact{transition:opacity .12s var(--courbe)}
+.pave-direct .contact circle{fill:var(--accent-doux);stroke:var(--accent);stroke-width:1.75;transition:fill .15s var(--courbe),stroke .15s var(--courbe)}
+.pave.direct-ok .pave-direct .trainee,.pave.direct-ok .pave-direct .contact circle{stroke:var(--vert)}
+.pave.direct-ok .pave-direct .contact circle{fill:var(--lueur-verte)}
+.pave.direct-rate .pave-direct .trainee,.pave.direct-rate .pave-direct .contact circle{stroke:var(--ambre)}
+.pave.direct-rate .pave-direct .contact circle{fill:var(--ambre-doux)}
+.pave-direct .contact circle.onde-direct{fill:none;stroke:var(--vert);stroke-width:2;transform-box:fill-box;transform-origin:center;opacity:0;animation:onde .7s var(--courbe) forwards}
+.pave-direct .contact circle.onde-direct.deux{animation-delay:.14s}
+/* Assistant de macros (phase Macros) : six écrans dans une carte, comme l'accueil. Pendant l'enregistrement,
+   la fenêtre n'est plus qu'une barre flottante (Pause, Terminer). */
+.assistant-carte{background:var(--surface);border:1px solid var(--bord-surface);border-radius:14px;box-shadow:0 1px 2px rgba(17,19,24,.04),0 12px 32px -18px rgba(17,19,24,.18);overflow:hidden;max-width:880px}
+.assistant{padding:20px 28px 8px;display:flex;flex-direction:column;gap:14px}
+.assistant-titre{font-size:22px;line-height:1.2;letter-spacing:-.015em;font-weight:600}
+.assistant-pied{display:flex;gap:8px;align-items:center;padding:14px 28px 22px}
+.assistant-pied .droite{margin-left:auto;display:flex;gap:8px}
+.tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tuile{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:14px;border-radius:10px;border:1px solid var(--bord-fort);background:var(--surface);transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
+.tuile:hover{background:var(--survol)}
+.tuile[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-doux)}
+.tuile svg{color:var(--accent);margin-top:2px}
+.tuile b{display:block;font-weight:600}.tuile small{display:block;color:var(--texte2);font-size:12.5px;margin-top:2px}
+.champ-macro{display:flex;flex-direction:column;gap:6px;max-width:520px}
+.liste-etapes{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.carte-etape{display:grid;grid-template-columns:26px 20px auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--bord-surface);border-radius:10px;background:var(--surface)}
+.carte-etape .num{font-family:var(--mono);font-size:12px;color:var(--texte2);font-variant-numeric:tabular-nums}
+.carte-etape svg{color:var(--texte2)}
+.carte-etape .verbe{white-space:nowrap;color:var(--texte2)}
+.carte-etape input{height:30px}
+.carte-etape .ms{display:flex;align-items:center;gap:6px}.carte-etape .ms input{width:84px}
+.carte-etape .outils{display:flex;gap:2px}
+.carte-etape .outils .btn{height:28px;padding:0 8px}
+.ajout-etape{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ajout-etape select{width:auto}
+.notes-macro{color:var(--texte2);font-size:13px;margin:0}
+.geste-macro{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:20px;align-items:start}
+#macro-geste{padding:12px;border-radius:10px;border:1px solid var(--bord-surface);transition:box-shadow .15s var(--courbe),border-color .15s var(--courbe)}
+#macro-geste.capte{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
+.resume-macro{font-size:15px}
+.etat-essai{min-height:22px}
+/* Barre d'enregistrement : la fenêtre entière devient cette barre. */
+body.mode-barre .app,body.mode-barre #annonce{display:none}
+.barre-enr{position:fixed;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--surface)}
+.barre-enr .texte{flex:1;min-width:0;display:flex;flex-direction:column}
+.barre-enr .texte b{font-weight:600}.barre-enr .texte small{color:var(--texte2);font-size:12px;font-variant-numeric:tabular-nums}
+.point-rec{width:10px;height:10px;border-radius:50%;background:var(--rouge);flex:none;animation:pouls 1.2s ease-in-out infinite}
+.barre-enr.en-pause .point-rec{animation:none;background:var(--ambre)}
+.decompte{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--fond) 92%,transparent)}
+.decompte span{font-size:72px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.decompte p{margin:0;color:var(--texte2)}
+@media (max-width:860px){.tuiles{grid-template-columns:1fr}.geste-macro{grid-template-columns:1fr}.carte-etape{grid-template-columns:22px 18px minmax(0,1fr) auto}.carte-etape .verbe{display:none}}
+[hidden]{display:none!important}
+@media (max-width:860px){
+  aside{width:60px;padding:14px 8px}.marque>div,.nav span,.etat small,#b-pause span,.etat-ligne span,.badge{display:none}
+  .marque{justify-content:center;padding:4px 0 14px}.nav{justify-content:center;padding:0}.etat{padding:8px;align-items:center}
+  .nav[aria-current="page"]::before{top:8px;bottom:8px}
+  .barre{padding:10px 16px}.recherche{width:200px}
+  main{padding:18px 16px 40px}
+  .regle{grid-template-columns:minmax(0,1fr) auto 16px;grid-template-areas:"g i c" "a a a";row-gap:2px}
+  .regle .geste{grid-area:g}.regle .fleche,.regle .tag{display:none}.regle .action{grid-area:a;padding-left:29px}
+  .regle .inter{grid-area:i}.regle .chevron{grid-area:c}
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="marque"><span id="logo" aria-hidden="true"></span><div><b>Doigté</b><span class="v">v0.1 · Gestes au pavé</span></div></div>
+  <button type="button" class="nav" data-vue="gestes" aria-current="page" aria-label="Mes gestes" title="Mes gestes"><svg class="ic" data-ic="geste-ecarter"></svg><span>Mes gestes</span></button>
+  <button type="button" class="nav" data-vue="general" aria-label="Général" title="Général"><svg class="ic" data-ic="reglages"></svg><span>Général</span></button>
+  <div class="etat" aria-live="polite">
+    <div class="etat-ligne"><i class="point" id="etat-point"></i><span id="etat-texte">…</span><span class="badge" id="badge-admin" title="Doigté tourne en administrateur : les gestes agissent aussi sur les fenêtres administrateur." hidden>Admin</span></div>
+    <small id="etat-aide"></small>
+    <button type="button" class="btn" id="b-pause"></button>
+  </div>
+</aside>
+
+<div class="cadre-app">
+<!-- En-tête fixe (shell) : titre de la vue ; dans Mes gestes, la recherche et « Nouveau geste ». -->
+<header class="barre" id="barre">
+  <div class="barre-titre">
+    <button type="button" class="btn fantome" id="b-retour" aria-label="Retour à Mes gestes" title="Retour à Mes gestes" hidden style="width:32px;padding:0;margin-left:-6px"><svg class="ic p" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6L9 12L15 18"/></svg></button>
+    <h1 id="barre-titre">Mes gestes</h1>
+  </div>
+  <div class="barre-actions" id="barre-gestes">
+    <div class="recherche">
+      <svg class="ic p" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16L20 20"/></svg>
+      <input type="search" id="recherche" placeholder="Rechercher un geste" aria-label="Rechercher un geste" autocomplete="off" spellcheck="false">
+      <kbd>Ctrl F</kbd>
+    </div>
+    <button type="button" class="btn" id="b-nouvelle-macro"><svg class="ic p" data-ic="reprendre"></svg>Nouvelle macro</button>
+    <button type="button" class="btn prim" id="b-nouveau"><svg class="ic p" data-ic="plus"></svg>Nouveau geste</button>
+  </div>
+</header>
+
+<div class="defile" id="defile">
+<main>
+  <div id="bandeau-fichier"></div>
+
+  <!-- Mes gestes -->
+  <section class="vue" id="vue-gestes" aria-label="Mes gestes">
+    <p class="sous">Un geste, à un endroit, déclenche une action. Cliquez une ligne pour la modifier.</p>
+    <div id="alertes" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="sections" style="display:flex;flex-direction:column;gap:22px"></div>
+  </section>
+
+  <!-- Nouveau geste / modifier -->
+  <section class="vue" id="vue-editeur" aria-label="Éditeur de geste" hidden>
+    <div class="phrase" id="phrase" aria-live="polite"></div>
+    <div class="colonnes">
+      <div class="carte colonne" id="col-ou" tabindex="-1">
+        <h2><span class="num">1</span>Où</h2>
+        <div id="f-zones" role="group" aria-label="Zone" style="display:flex;flex-direction:column;gap:2px"></div>
+        <label class="champ" for="f-appli">Application</label>
+        <select id="f-appli"></select>
+        <input type="text" id="f-appli-autre" placeholder="outlook.exe" aria-label="Nom du programme" hidden>
+      </div>
+      <div class="carte colonne" id="col-geste" tabindex="-1">
+        <h2><span class="num">2</span>Geste</h2>
+        <div class="pave" id="pave-editeur"><div class="pave-dessin"><svg id="pave" viewBox="0 0 240 150" role="img" aria-label="Schéma du geste sur le pavé tactile"></svg><svg class="pave-direct" viewBox="0 0 240 150" aria-hidden="true"></svg></div><div class="ecoute" id="ecoute" aria-live="polite"><i></i><span></span></div></div>
+        <label class="champ">Doigts</label>
+        <div class="segments" role="group" aria-label="Nombre de doigts" id="f-doigts"></div>
+        <label class="champ">Mouvement</label>
+        <div class="mvts" role="group" aria-label="Mouvement" id="f-mvts"></div>
+      </div>
+      <div class="carte colonne" id="col-action" tabindex="-1">
+        <h2><span class="num">3</span>Action</h2>
+        <div id="f-actions" role="group" aria-label="Action" style="display:flex;flex-direction:column;gap:2px"></div>
+        <div id="f-touches" hidden>
+          <label class="champ" for="f-touches-texte">Touches : cliquez puis appuyez sur la combinaison, ou écrivez-la</label>
+          <input type="text" class="mono" id="f-touches-texte" placeholder="Ctrl+Maj+T" autocomplete="off" spellcheck="false">
+        </div>
+        <div id="f-lancer" hidden>
+          <label class="champ" for="f-lancer-texte">Programme, document ou adresse web</label>
+          <input type="text" class="mono" id="f-lancer-texte" placeholder="notepad.exe" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="pied">
+      <button type="button" class="btn danger gauche" id="b-supprimer" hidden>Supprimer</button>
+      <button type="button" class="btn" id="b-annuler">Annuler</button>
+      <button type="button" class="btn prim" id="b-enregistrer">Enregistrer</button>
+    </div>
+  </section>
+
+  <!-- Accueil : 60 secondes pour essayer les gestes -->
+  <section class="vue" id="vue-accueil" aria-labelledby="t-accueil" hidden>
+    <div class="entete">
+      <h1 id="t-accueil">Bienvenue dans Doigté</h1>
+      <button type="button" class="btn fantome" id="b-accueil-passer">Passer l'accueil</button>
+    </div>
+    <div class="accueil-carte" id="accueil-carte">
+      <div class="accueil-progres">
+        <div class="accueil-points" id="accueil-points" aria-hidden="true"></div>
+        <span class="accueil-compte" id="accueil-etape"></span>
+      </div>
+      <div class="accueil" id="accueil-contenu">
+        <div class="scene" id="accueil-scene"><div class="pave" id="pave-accueil-cadre"><div class="pave-dessin"><svg id="pave-accueil" viewBox="0 0 240 150" role="img" aria-label="Schéma du geste à faire sur le pavé tactile"></svg><svg class="pave-direct" viewBox="0 0 240 150" aria-hidden="true"></svg></div></div></div>
+        <div>
+          <div class="accueil-corps" id="accueil-corps" aria-live="polite"></div>
+          <div class="ecoute" id="accueil-ecoute" aria-live="polite"><i></i><svg class="ic p coche" data-ic="coche"></svg><span></span></div>
+          <div class="accueil-actions" id="accueil-actions"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- Assistant de macros : six écrans -->
+  <section class="vue" id="vue-macro" aria-label="Assistant de macro" hidden>
+    <div class="assistant-carte">
+      <div class="accueil-progres">
+        <div class="accueil-points" id="macro-points" aria-hidden="true"></div>
+        <span class="accueil-compte" id="macro-compte"></span>
+      </div>
+      <div class="assistant" id="macro-contenu">
+        <h2 class="assistant-titre" id="macro-titre"></h2>
+        <p class="sous" id="macro-sous"></p>
+        <div id="macro-corps" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div>
+      <div class="assistant-pied" id="macro-pied"></div>
+    </div>
+  </section>
+  <!-- Général : trois groupes -->
+  <section class="vue" id="vue-general" aria-label="Général" hidden>
+    <p class="sous">Comportement de Doigté, droits dans Windows et fichier de règles.</p>
+    <div class="groupe-reglages">
+      <h2>Comportement</h2>
+      <div class="liste">
+        <div class="reglage"><div class="texte"><h2>Découvrir les gestes</h2><p>Une minute pour essayer les six gestes principaux sur le pavé, sans rien déplacer.</p></div>
+          <button type="button" class="btn" id="b-accueil">Découvrir</button></div>
+        <div class="reglage"><div class="texte"><h2>Retour visuel pendant le geste</h2><p>La bulle affiche l'action près du pointeur, sans toucher au pointeur de Windows.</p></div>
+          <div class="segments" role="group" aria-label="Retour visuel" id="f-affichage" style="min-width:250px"></div></div>
+        <div class="reglage"><div class="texte"><h2>Forcer la fermeture par double pincement</h2><p>Pincer, marquer une pause et pincer encore ferme de force une application bloquée. Jamais l'Explorateur ni les processus de Windows.</p></div>
+          <button type="button" class="inter" role="switch" aria-checked="true" id="s-forcer" aria-label="Forcer la fermeture par double pincement"><span></span></button></div>
+        <div class="reglage"><div class="texte"><h2>Pause d'urgence</h2><p>Suspend ou réactive tous les gestes, depuis n'importe quelle application.</p></div>
+          <span class="raccourci"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Échap</kbd></span></div>
+      </div>
+    </div>
+    <div class="groupe-reglages">
+      <h2>Système et droits</h2>
+      <div class="liste">
+        <div class="reglage"><div class="texte"><h2>Lancer avec Windows</h2><p id="demarrage-texte">…</p></div>
+          <button type="button" class="inter" role="switch" aria-checked="false" id="s-demarrage" aria-label="Lancer avec Windows"><span></span></button></div>
+        <div class="reglage" id="ligne-admin"><div class="texte"><h2 class="titre-etat">Fenêtres administrateur<span class="pastille" id="admin-pastille" hidden><i></i>Actif</span></h2><p id="admin-texte">…</p></div>
+          <div class="admin-boutons"><button type="button" class="btn prim" id="b-admin-relancer" hidden>Relancer en administrateur</button><button type="button" class="btn" id="b-admin"></button></div></div>
+        <div class="reglage" id="ligne-maj"><div class="texte"><h2 class="titre-etat">Mises à jour<span class="pastille" id="maj-pastille" hidden><i></i>Nouvelle version</span></h2><p id="maj-texte">…</p></div>
+          <div class="admin-boutons"><button type="button" class="btn prim" id="b-maj-installer" hidden>Installer la mise à jour</button><button type="button" class="btn" id="b-maj-chercher">Rechercher</button></div></div>
+      </div>
+    </div>
+    <div class="groupe-reglages">
+      <h2>Règles avancées</h2>
+      <div class="liste">
+        <div class="reglage bloc"><div class="texte"><h2>Plein écran (F11) avec « Écarter »</h2><p>Doigté n'envoie F11 qu'aux applications cochées : ailleurs, la touche peut avoir un autre sens.</p></div>
+          <div class="puces" id="f11" role="group" aria-label="Applications où Écarter envoie F11"></div>
+          <div class="ajout"><input type="text" id="f11-nom" list="apps-ouvertes" placeholder="Autre programme, par exemple vlc.exe" aria-label="Autre programme"><button type="button" class="btn" id="b-f11">Ajouter</button></div>
+        </div>
+        <div class="reglage bloc"><div class="texte"><h2>Fichier de règles</h2><p id="fichier-etat">…</p><p><span class="mono" id="fichier-chemin"></span></p></div>
+          <div class="fichier">
+            <div class="groupe">
+              <button type="button" class="btn" id="b-importer"><svg class="ic p" data-ic="importer"></svg>Importer…</button>
+              <button type="button" class="btn" id="b-exporter"><svg class="ic p" data-ic="exporter"></svg>Exporter…</button>
+              <button type="button" class="btn" id="b-recharger"><svg class="ic p" data-ic="recharger"></svg>Recharger</button>
+            </div>
+            <div class="groupe">
+              <button type="button" class="btn fantome" data-ouvrir="fichier"><svg class="ic p" data-ic="fichier"></svg>Ouvrir dans le Bloc-notes</button>
+              <button type="button" class="btn fantome" data-ouvrir="dossier"><svg class="ic p" data-ic="dossier"></svg>Dossier des journaux</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+</div>
+</div>
+<!-- Barre d'enregistrement d'une macro (la fenêtre réduite à cette barre) et compte à rebours -->
+<div class="barre-enr" id="barre-enr" hidden>
+  <i class="point-rec" aria-hidden="true"></i>
+  <div class="texte" aria-live="polite"><b id="barre-enr-titre">Enregistrement en cours</b><small id="barre-enr-compte">Faites l'action dans l'application voulue.</small></div>
+  <button type="button" class="btn" id="b-enr-pause">Pause</button>
+  <button type="button" class="btn prim" id="b-enr-fin">Terminer</button>
+</div>
+<div class="decompte" id="decompte" hidden aria-live="assertive"><span id="decompte-chiffre">3</span><p>Préparez l'application dans laquelle faire l'action…</p></div>
+<datalist id="apps-ouvertes"></datalist>
+<div id="annonce" class="cache" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+// Icônes : injectées depuis src/icones.h par build.ps1 (la même source que la bulle et le menu).
+const ICONES = /*ICONES*/{};
+const hote = window.chrome && window.chrome.webview;
+const envoyer = (m) => hote ? hote.postMessage(m) : demo(m);
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+
+// ---- Petits outils ---------------------------------------------------------------------------------
+function el(tag, props, ...enfants) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "texte") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of enfants.flat()) if (c != null) e.append(c);
+  return e;
+}
+function svgVide(petite) {
+  const s = document.createElementNS(NS, "svg");
+  s.setAttribute("class", "ic" + (petite ? " p" : "")); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+  return s;
+}
+function ic(nom, petite) {  // une icône du jeu commun (contenu de confiance, généré depuis icones.h)
+  const s = svgVide(petite); s.innerHTML = ICONES[nom] || ""; return s;
+}
+function icGeste(doigts, mvt, petite) {  // les glissements : points des doigts + flèche ; le reste : le jeu commun
+  if (mvt === "toucher" || mvt === "toucher-long") {  // les points des doigts, avec un arc (toucher) ou un cercle (long)
+    const s = svgVide(petite), n = Math.max(1, Math.min(5, doigts)), pas = n > 3 ? 3.6 : 4.4;
+    let d = "";
+    for (let i = 0; i < n; i++) d += `<circle cx="${12 + (i - (n - 1) / 2) * pas}" cy="15" r="1.35" fill="currentColor" stroke="none"/>`;
+    s.innerHTML = d + (mvt === "toucher" ? `<path d="M6 9.5Q12 5 18 9.5"/>` : `<circle cx="12" cy="13" r="8.5" stroke-dasharray="3 2.2"/>`);
+    return s;
+  }
+  if (!mvt || !mvt.startsWith("glisser-")) return ic({ pincer: "geste-pincer", ecarter: "geste-ecarter", "pincer-2e-cran": "geste-double-pincement" }[mvt] || "rien", petite);
+  const s = svgVide(petite), angle = { "glisser-haut": 0, "glisser-droite": 90, "glisser-bas": 180, "glisser-gauche": 270 }[mvt] || 0;
+  const n = Math.max(1, Math.min(5, doigts)), pas = n > 3 ? 3.6 : 4.4;
+  let d = "";
+  for (let i = 0; i < n; i++) d += `<circle cx="${12 + (i - (n - 1) / 2) * pas}" cy="19" r="1.35" fill="currentColor" stroke="none"/>`;
+  s.innerHTML = `<g transform="rotate(${angle} 12 12)">${d}<path d="M12 14.5V4"/><path d="M8.5 7.5L12 4L15.5 7.5"/></g>`;
+  return s;
+}
+const normaliser = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "-")
+  .toLowerCase().replace(/[ _']+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+const programme = (s) => { s = String(s || "").trim().toLowerCase(); return s && !s.includes(".") ? s + ".exe" : s; };
+const NOMS_APPLIS = { chrome: "Chrome", msedge: "Edge", firefox: "Firefox", brave: "Brave", opera: "Opera", explorer: "Explorateur de fichiers",
+  vlc: "VLC", "mpc-hc64": "MPC-HC", windowsterminal: "Terminal", outlook: "Outlook", olk: "Outlook", notepad: "Bloc-notes", winword: "Word",
+  excel: "Excel", powerpnt: "PowerPoint", code: "VS Code", "ms-teams": "Teams", spotify: "Spotify", discord: "Discord", claude: "Claude" };
+const nomAppli = (exe) => { const s = String(exe || "").toLowerCase().replace(/\.exe$/, ""); return NOMS_APPLIS[s] || s.charAt(0).toUpperCase() + s.slice(1); };
+
+// ---- Vocabulaire (le même que regles.h) -----------------------------------------------------------
+const ZONES = [
+  { id: "barre-de-titre", nom: "Barre de titre", aide: "En haut de chaque fenêtre", ic: "zone-titre", fichier: "barre de titre" },
+  { id: "haut-du-plein-ecran", nom: "Plein écran", aide: "Bord supérieur, quand la barre de titre a disparu", ic: "zone-plein-ecran", fichier: "haut du plein écran" },
+  { id: "barre-des-taches", nom: "Barre des tâches", aide: "Sur le bouton d'une application", ic: "zone-taches", fichier: "barre des tâches" },
+  { id: "bureau", nom: "Bureau", aide: "Quand aucune fenêtre n'est dessous", ic: "zone-bureau", fichier: "bureau" },
+  { id: "application", nom: "Dans les applications", aide: "3 doigts et plus", ic: "zone-application", fichier: "application" },
+  { id: "partout", nom: "Partout", aide: "3 doigts et plus", ic: "zone-partout", fichier: "partout" }];
+const ZONE = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+const MVTS = [["glisser-haut", "Haut"], ["glisser-bas", "Bas"], ["glisser-gauche", "Gauche"], ["glisser-droite", "Droite"],
+  ["pincer", "Pincer"], ["ecarter", "Écarter"], ["pincer-2e-cran", "Double pincement"], ["toucher", "Toucher"], ["toucher-long", "Toucher long"]];
+const ACTIONS = [
+  { id: "agrandir-ou-taille-d-avant", nom: "Agrandir / Restaurer", ic: "agrandir", groupe: "Fenêtre" },
+  { id: "reduire", nom: "Réduire", ic: "reduire" },
+  { id: "moitie-gauche", nom: "Ancrer à gauche", ic: "ancrer-gauche" },
+  { id: "moitie-droite", nom: "Ancrer à droite", ic: "ancrer-droite" },
+  { id: "plein-ecran", nom: "Plein écran (F11)", ic: "plein-ecran" },
+  { id: "sortir-plein-ecran", nom: "Quitter le plein écran", ic: "sortir-plein-ecran" },
+  { id: "fermer", nom: "Fermer", ic: "fermer" },
+  { id: "forcer-fermeture", nom: "Forcer la fermeture", ic: "forcer" },
+  { id: "ouvrir-depuis-la-barre", nom: "Rouvrir l'application", ic: "rouvrir" },
+  { id: "touches", nom: "Envoyer des touches", ic: "touches", groupe: "Autre" },
+  { id: "lancer", nom: "Ouvrir un programme", ic: "lancer" },
+  { id: "macro", nom: "Macro", ic: "reprendre" },
+  { id: "rien", nom: "Ne rien faire", ic: "rien" }];
+const ACTION = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
+const F11_CONNUES = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "explorer.exe", "vlc.exe", "mpc-hc64.exe", "windowsterminal.exe"];
+const AFFICHAGES = [["bulle", "Bulle"], ["pointeur", "Pointeur"], ["aucun", "Aucun"]];
+
+function lire(r) {  // une règle du fichier, lue comme le fait regles.h
+  const c = r.contexte || {}, g = r.geste || {}, a = r.action || {};
+  const mvt = normaliser(g.mouvement), dir = normaliser(g.direction);
+  return { zone: normaliser(c.zone || "partout"), app: programme(c.application), doigts: Number(g.doigts || 2),
+    mvt: mvt === "glisser" ? "glisser-" + dir : mvt, action: normaliser(a.type), valeur: a.valeur || "", actif: r.actif !== false,
+    etapes: Array.isArray(a.etapes) ? a.etapes.length : 0 };
+}
+const cle = (l) => [l.zone, l.app, l.doigts, l.mvt].join("|");
+function texteGeste(l) {
+  const d = { "glisser-haut": "vers le haut", "glisser-bas": "vers le bas", "glisser-gauche": "vers la gauche", "glisser-droite": "vers la droite" }[l.mvt];
+  if (d) return l.doigts + " doigts " + d;
+  const base = { pincer: "Pincer", ecarter: "Écarter", "pincer-2e-cran": "Double pincement", toucher: "Toucher", "toucher-long": "Toucher long" }[l.mvt] || l.mvt;
+  return l.doigts > 2 ? base + " à " + l.doigts + " doigts" : base;
+}
+const texteTouches = (v) => String(v).split("+").map((t) => t.trim()).filter(Boolean);
+function morceauAction(l) {  // icône + libellé de l'action ; les touches en police à chasse fixe
+  const a = ACTION[l.action] || { nom: l.action, ic: "rien" };
+  const m = el("div", { class: "morceau action" + (l.action === "forcer-fermeture" ? " action-forcer" : "") }, ic(a.ic));
+  if (l.action === "touches" && l.valeur) m.append(el("span", {}, ...texteTouches(l.valeur).flatMap((t, i) => [i ? " + " : null, el("kbd", { texte: t })])));
+  else if (l.action === "lancer" && l.valeur) m.append(el("span", { texte: "Ouvrir " + (/\.exe$/i.test(l.valeur) ? nomAppli(l.valeur) : l.valeur) }));
+  else if (l.action === "macro") m.append(el("span", { texte: "Macro · " + l.etapes + (l.etapes > 1 ? " étapes" : " étape") }));
+  else m.append(el("span", { texte: a.nom }));
+  return m;
+}
+
+// ---- État ------------------------------------------------------------------------------------------
+let doc = null, erreurFichier = "", etat = {}, etatAgent = null, apps = [], edition = null, aMontrer = null, cheminFichier = "", luA = null;
+let enAttente = null;  // ce qui sera annoncé quand l'enregistrement sera confirmé
+
+// Le toast interne (demande : il remplace aussi les notifications Windows de l'agent). Un seul à
+// la fois : une nouvelle annonce remplace la précédente par un fondu rapide, sans pile. Il s'efface seul
+// après 2,8 s (6 s pour une erreur, le temps de la lire), et attend tant que le pointeur est dessus.
+const DUREE_ANNONCE = 2800, DUREE_ERREUR = 6000;
+function annoncer(texte, erreur) {
+  const a = $("annonce"), visible = !a.classList.contains("cache");
+  a.replaceChildren(ic(erreur ? "alerte" : "coche", true), el("span", { texte }));
+  a.className = erreur ? "erreur" : "";
+  if (visible && a.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    a.animate([{ opacity: 0.25, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+  annoncer.duree = erreur ? DUREE_ERREUR : DUREE_ANNONCE;
+  clearTimeout(annoncer.m); annoncer.m = setTimeout(() => a.classList.add("cache"), annoncer.duree);
+}
+
+// ---- Écriture : une règle par ligne, comme le fichier d'origine ----------------------------------------
+function serialiser() {
+  const lignes = ["{"], cles = Object.keys(doc);
+  cles.forEach((k, i) => {
+    const fin = i < cles.length - 1 ? "," : "";
+    if (k === "regles" && Array.isArray(doc.regles)) {
+      lignes.push('  "regles": [');
+      doc.regles.forEach((r, j) => lignes.push("    " + JSON.stringify(r) + (j < doc.regles.length - 1 ? "," : "")));
+      lignes.push("  ]" + fin);
+    } else lignes.push("  " + JSON.stringify(k) + ": " + JSON.stringify(doc[k]) + fin);
+  });
+  return lignes.join("\n") + "\n}\n";
+}
+function reglages() {
+  if (!doc.reglages || typeof doc.reglages !== "object") {
+    const n = {};
+    for (const k of Object.keys(doc)) { if (k === "regles") n.reglages = {}; n[k] = doc[k]; }
+    if (!n.reglages) n.reglages = {};
+    doc = n;
+  }
+  return doc.reglages;
+}
+function enregistrer(message) { enAttente = message || "Enregistré."; envoyer({ t: "enregistrer", texte: serialiser() }); }
+
+// ---- Barre latérale : état de Doigté ------------------------------------------------------------------
+// Mises à jour : l'agent vérifie chaque jour ; cette ligne montre ce qu'il sait, cherche à la demande, et
+// ouvre l'installeur vérifié (qui demande lui-même l'accord).
+let majTravail = null, majErreur = "", majLance = "";
+function quandVerifie(min) {
+  if (min < 0) return "pas encore vérifié";
+  if (min < 2) return "vérifié à l'instant";
+  if (min < 60) return "vérifié il y a " + min + " min";
+  const h = Math.round(min / 60); if (h < 24) return "vérifié il y a " + h + " h";
+  const j = Math.round(h / 24); return "vérifié il y a " + j + (j > 1 ? " jours" : " jour");
+}
+function afficherMaj() {
+  const v = etat.majVersion || "?", dispo = etat.majDispo || "", source = !!etat.majSource;
+  const t = $("maj-texte"), bi = $("b-maj-installer"), bc = $("b-maj-chercher");
+  $("maj-pastille").hidden = !dispo || !!majTravail || !!majLance;
+  bc.hidden = !source; bi.hidden = !source || !dispo || !!majLance;
+  bc.disabled = bi.disabled = !!majTravail;
+  bc.classList.toggle("fantome", !!dispo);
+  bi.textContent = dispo ? "Installer " + dispo : "Installer la mise à jour";
+  if (!source) t.textContent = "Doigté " + v + ". Cette version ne cherche pas de mises à jour : aucune source n'y est réglée.";
+  else if (majTravail === "chercher") t.textContent = "Recherche d'une nouvelle version…";
+  else if (majTravail === "installer") t.textContent = "Téléchargement et vérification de Doigté " + dispo + "…";
+  else if (majLance) t.textContent = "L'installeur de Doigté " + majLance + " est ouvert : suivez-le pour terminer.";
+  else if (dispo) t.textContent = "Doigté " + dispo + " est disponible (vous avez " + v + ")." + (etat.majNotes ? " " + etat.majNotes : "");
+  else t.textContent = "Doigté " + v + " est à jour · " + quandVerifie(etat.majMinutes ?? -1) + "." + (majErreur ? " Dernier essai : " + majErreur + "." : "");
+}
+$("b-maj-chercher").addEventListener("click", () => { majTravail = "chercher"; majLance = ""; afficherMaj(); envoyer({ t: "maj-chercher" }); });
+$("b-maj-installer").addEventListener("click", () => { majTravail = "installer"; afficherMaj(); envoyer({ t: "maj-installer" }); });
+
+function afficherEtat() {
+  const pause = !!(etatAgent && etatAgent.pause);
+  const [couleur, mot, aide] = !etat.agent ? ["var(--texte2)", "Arrêté", "Doigté ne tourne pas : vos gestes n'agissent pas."]
+    : pause ? ["var(--ambre)", "En pause", "Les gestes sont suspendus."] : ["var(--vert)", "Actif", null];
+  $("etat-point").style.background = couleur; $("etat-texte").textContent = mot;
+  const admin = !!(etat.agent && etatAgent && etatAgent.admin);
+  $("badge-admin").hidden = !admin;  // discret, en bas de la barre latérale : Doigté tourne en administrateur
+  if (aide) $("etat-aide").textContent = aide;
+  else $("etat-aide").replaceChildren("Pause d'urgence", el("br"),
+    el("kbd", { texte: "Ctrl" }), " ", el("kbd", { texte: "Alt" }), " ", el("kbd", { texte: "Échap" }));
+  $("b-pause").replaceChildren(ic(!etat.agent || pause ? "reprendre" : "pause", true),
+    el("span", { texte: !etat.agent ? "Lancer Doigté" : pause ? "Reprendre" : "Mettre en pause" }));
+  $("b-pause").setAttribute("aria-label", !etat.agent ? "Lancer Doigté" : pause ? "Reprendre" : "Mettre en pause");
+  // « Lancer avec Windows » : ce que Windows fera vraiment (retour d'essai), y compris une
+  // désactivation faite dans le Gestionnaire des tâches ou une entrée qui lance une autre copie.
+  const d = etat.demarrageEtat || (etat.demarrage ? "oui" : "non");
+  $("s-demarrage").setAttribute("aria-checked", String(!!etat.demarrage));
+  $("s-demarrage").disabled = !!etat.modeAdmin;
+  $("demarrage-texte").textContent = etat.modeAdmin ? "Doigté démarre à l'ouverture de session, en administrateur (tâche planifiée « Doigte »)."
+    : { oui: "Doigté démarre à l'ouverture de session.", non: "Doigté ne démarre pas tout seul : lancez-le depuis ce dossier ou activez cette option.",
+        bloque: "Désactivé dans le Gestionnaire des tâches (onglet Démarrage). Activez-le ici pour le rétablir.",
+        autre: "Une autre copie de Doigté démarre avec Windows (" + (etat.demarrageAutre || "").replace(/^"|" --demarrage$/g, "") + "). Activez pour lancer celle-ci à la place." }[d] || "";
+  // Fenêtres administrateur : Windows isole les programmes lancés en administrateur (UIPI). Le texte dit
+  // l'état réel (retour d'essai), pas seulement le réglage : Doigté en administrateur ou non,
+  // la tâche planifiée présente ou non, et quand elle a lancé Doigté pour la dernière fois.
+  const derniere = etat.tacheDernier ? " Dernier lancement par la tâche planifiée : " + etat.tacheDernier + (etat.tacheCode && etat.tacheCode !== "0x0" && etat.tacheCode !== "0x41301" ? " (code " + etat.tacheCode + ")" : "") + "." : "";
+  const enDecalage = !!etat.modeAdmin && !!etat.agent && etatAgent && !admin;  // réglé, mais Doigté au niveau normal
+  $("admin-texte").textContent = admin
+    ? "Doigté tourne en administrateur : les gestes agissent aussi sur le Gestionnaire des tâches et les autres fenêtres lancées en administrateur."
+    : etat.modeAdmin && etat.tacheAutre ? "Le mode administrateur lance une autre copie de Doigté (" + etat.tacheAutre + "). Revenez au mode normal, puis réactivez-le depuis cette copie-ci."
+    : enDecalage ? "Le mode administrateur est activé, mais Doigté tourne en ce moment avec les droits normaux : les fenêtres administrateur restent hors de portée." + derniere
+    : etat.modeAdmin && !etat.agent ? "Le mode administrateur est activé. Doigté est arrêté : « Lancer Doigté » le relance en administrateur, sans confirmation." + derniere
+    : etat.modeAdmin ? "Le mode administrateur est activé…"
+    : "Windows empêche un programme ordinaire d'agir sur les fenêtres lancées en administrateur (Gestionnaire des tâches…) : Doigté y affiche une bulle ambre. Le mode administrateur lève cette limite ; Windows demande une confirmation, une seule fois.";
+  $("b-admin-relancer").hidden = !(enDecalage && etat.tache && !etat.tacheAutre);
+  $("b-admin").textContent = admin || etat.modeAdmin ? "Revenir au mode normal" : "Activer le mode administrateur";
+  $("b-admin").disabled = !etat.agent && !etat.modeAdmin;
+  // Déjà en administrateur : une seule ligne sobre (pastille « Actif » + bouton) ; l'explication passe en
+  // infobulle. Les autres états gardent leur texte, qui dit quoi faire.
+  $("ligne-admin").classList.toggle("compacte", admin);
+  $("admin-pastille").hidden = !admin;
+  $("ligne-admin").title = admin ? $("admin-texte").textContent : "";
+  $("b-admin").classList.toggle("fantome", admin);
+  afficherMaj();
+  afficherAlertes();
+}
+function windowsGarde(n) { const v = etat["windows" + n]; return n <= 4 && v !== undefined && v !== 0; }
+// Tapotements (3 et 4 doigts) : absent du registre = Windows garde son geste ; 0 = « Rien ».
+function tapGarde(n) { const v = etat["tap" + n]; return n <= 4 && etat.agent !== undefined && v !== 0; }
+function afficherAlertes() {
+  const zone = $("alertes"); zone.replaceChildren();
+  // Mode sans échec (Fail-Safe) : les gestes de fermeture sont coupés ; dire pourquoi et comment les réactiver.
+  if (etat.agent && etatAgent && etatAgent.sansEchec)
+    zone.append(el("div", { class: "bandeau alerte", role: "status" }, ic("alerte"),
+      el("div", { class: "texte" }, el("b", { texte: "Mode sans échec : gestes de fermeture coupés. " }),
+        el("span", { texte: "Cause : " + etatAgent.sansEchec + ". Pincer et le double pincement ne ferment plus rien jusqu'à leur réactivation." })),
+      el("button", { type: "button", class: "btn", onclick: () => envoyer({ t: "sans-echec" }), texte: "Réactiver" })));
+  if (!doc) return;
+  for (const n of [3, 4]) {
+    const utilise = (doc.regles || []).some((r) => { const l = lire(r); return l.actif && l.doigts === n && l.mvt !== "toucher" && l.mvt !== "toucher-long"; });
+    const tape = (doc.regles || []).some((r) => { const l = lire(r); return l.actif && l.doigts === n && l.mvt === "toucher"; });
+    if (tape && tapGarde(n))
+      zone.append(el("div", { class: "bandeau alerte", role: "status" }, ic("alerte"),
+        el("div", { class: "texte" }, el("b", { texte: "Windows utilise aussi le tapotement à " + n + " doigts. " }),
+          el("span", { texte: "Il ouvre " + (n === 3 ? "la recherche" : "le centre de notifications") + " en même temps que votre geste : réglez « Tapotements » sur « Rien »." })),
+        el("button", { type: "button", class: "btn", onclick: () => envoyer({ t: "ouvrir", quoi: "pave" }), texte: "Paramètres du pavé" })));
+    // Registre : 0 = « Rien » (constaté) ; absent ou autre valeur = Windows garde ses balayages.
+    if (!utilise || !windowsGarde(n)) continue;
+    zone.append(el("div", { class: "bandeau alerte", role: "status" }, ic("alerte"),
+      el("div", { class: "texte" }, el("b", { texte: "Windows utilise aussi les balayages à " + n + " doigts. " }),
+        el("span", { texte: "Vos gestes à " + n + " doigts et ceux de Windows agiront ensemble : réglez « Balayages » sur « Rien »." })),
+      el("button", { type: "button", class: "btn", onclick: () => envoyer({ t: "ouvrir", quoi: "pave" }), texte: "Paramètres du pavé" })));
+  }
+}
+function afficherBandeauFichier() {
+  const b = $("bandeau-fichier"); b.replaceChildren();
+  if (!erreurFichier) return;
+  b.append(el("div", { class: "bandeau erreur", role: "alert" }, ic("alerte"),
+    el("div", { class: "texte" }, el("b", { texte: "regles.json contient une erreur. " }),
+      el("span", { texte: erreurFichier.replace(/\.$/, "") + ". Doigté garde les règles d'avant : corrigez le fichier, puis rechargez." })),
+    el("div", { class: "actions" },
+      el("button", { type: "button", class: "btn", onclick: () => envoyer({ t: "ouvrir", quoi: "fichier" }), texte: "Ouvrir" }),
+      el("button", { type: "button", class: "btn", onclick: () => envoyer({ t: "recharger" }), texte: "Recharger" }))));
+}
+
+// ---- Mes gestes ----------------------------------------------------------------------------------------
+function afficherGestes() {
+  const zone = $("sections"); zone.replaceChildren();
+  if (!doc) { zone.append(el("p", { class: "vide", texte: erreurFichier ? "Aucune règle lisible." : "Lecture de regles.json…" })); return; }
+  const par = Object.fromEntries(ZONES.map((z) => [z.id, []]));
+  // Recherche (en-tête) : chaque mot doit se trouver dans le geste, l'action, la zone ou l'application.
+  const plier = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const mots = plier($("recherche").value).split(/\s+/).filter(Boolean);
+  (doc.regles || []).forEach((r, i) => {
+    const l = lire(r), z = ZONE[l.zone] || ZONE.partout;
+    const texte = plier([texteGeste(l), (ACTION[l.action] || { nom: l.action }).nom, l.valeur, z.nom, l.app, l.app && nomAppli(l.app), r.nom].join(" "));
+    if (mots.every((m) => texte.includes(m))) (par[l.zone] || par.partout).push([r, l, i]);
+  });
+  let nouvelle = null;
+  for (const z of ZONES) {
+    const lignes = par[z.id];
+    if (!lignes.length) continue;
+    const liste = el("div", { class: "liste" });
+    for (const [r, l, i] of lignes) {
+      const libelle = (l.app ? nomAppli(l.app) + ", " : "") + texteGeste(l) + " : " + (ACTION[l.action] || { nom: l.action }).nom;
+      const fleche = svgVide(true); fleche.classList.add("fleche"); fleche.innerHTML = '<path d="M5 12H19"/><path d="M14 7L19 12L14 17"/>';
+      const chevron = svgVide(true); chevron.classList.add("chevron"); chevron.innerHTML = '<path d="M9 6L15 12L9 18"/>';
+      // La ligne entière ouvre l'éditeur : un bouton transparent la couvre ; l'interrupteur reste au-dessus.
+      const ligne = el("div", { class: "regle" + (l.actif ? "" : " eteinte") },
+        el("button", { type: "button", class: "regle-ouvrir", "aria-label": "Modifier : " + libelle, onclick: () => l.action === "macro" ? ouvrirMacro(i) : ouvrirEditeur(i) }),  // une macro s'ouvre dans l'assistant
+        el("div", { class: "morceau geste" }, icGeste(l.doigts, l.mvt), el("span", { texte: texteGeste(l) })),
+        fleche, morceauAction(l),
+        l.app ? el("span", { class: "tag", texte: nomAppli(l.app) }) : el("span"),
+        el("button", { type: "button", class: "inter", role: "switch", "aria-checked": String(l.actif), "aria-label": "Activer : " + libelle, disabled: !!erreurFichier,
+          onclick: () => { if (l.actif) r.actif = false; else delete r.actif; enregistrer(l.actif ? "Geste désactivé." : "Geste réactivé."); afficherGestes(); } }, el("span")),
+        chevron);
+      if (aMontrer && JSON.stringify(r) === aMontrer) { ligne.classList.add("vient"); nouvelle = ligne; }
+      liste.append(ligne);
+    }
+    zone.append(el("section", { class: "section" },
+      el("div", { class: "section-titre" }, ic(z.ic, true), el("h2", { texte: z.nom }), el("span", { class: "compte", texte: "· " + lignes.length })), liste));
+  }
+  if (!zone.childElementCount && mots.length)
+    zone.append(el("div", { class: "liste vide vide-recherche" }, el("span", { texte: "Aucun geste ne correspond à « " + $("recherche").value.trim() + " »." }),
+      el("button", { type: "button", class: "btn fantome", texte: "Effacer la recherche", onclick: () => { $("recherche").value = ""; afficherGestes(); $("recherche").focus(); } })));
+  else if (!zone.childElementCount) zone.append(el("div", { class: "liste vide", texte: "Aucun geste. « Nouveau geste » en crée un." }));
+  if (nouvelle) nouvelle.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+// ---- Éditeur ---------------------------------------------------------------------------------------------
+function ouvrirEditeur(index) {
+  const r = index == null ? null : doc.regles[index];
+  const l = r ? lire(r) : { zone: "barre-de-titre", app: "", doigts: 3, mvt: "glisser-haut", action: "touches", valeur: "", actif: true };
+  edition = { ...l, origine: r ? JSON.stringify(r) : null, vu: false };
+  edition.titre = r ? "Modifier le geste" : "Nouveau geste";
+  miroirEditeur.reinit();
+  $("b-supprimer").hidden = !r; desarmer($("b-supprimer"));
+  $("f-touches-texte").value = l.action === "touches" ? l.valeur : "";
+  $("f-lancer-texte").value = l.action === "lancer" ? l.valeur : "";
+  envoyer({ t: "applications" });
+  montrer("editeur");
+  afficherEditeur();
+  requestAnimationFrame(majZoneCapture);
+}
+function finCapture() { zoneEnvoyee = ""; envoyer({ t: "capture", actif: false }); }
+function fermerEditeur() { finCapture(); edition = null; montrer("gestes"); }
+// Retour d'essai : seul l'encadré « 2 Geste » capte. Doigté reçoit sa position (pixels CSS, que la
+// fenêtre convertit) : un geste commencé dessus est décrit ici, sans rien exécuter ; ailleurs, y compris sur
+// la barre de titre de cette fenêtre, les gestes agissent normalement. Renvoyée quand la page bouge.
+let zoneEnvoyee = "";
+function majZoneCapture() {
+  // Pendant l'accueil, toute la page capte : un novice n'a pas à viser un encadré.
+  let r;
+  if (accueil && !$("vue-accueil").hidden) r = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  else if (edition && !$("vue-editeur").hidden) r = $("col-geste").getBoundingClientRect();
+  else if (macro && macro.ecran === 4 && !$("vue-macro").hidden && $("macro-geste")) r = $("macro-geste").getBoundingClientRect();
+  else return;
+  const x = Math.max(0, r.left), y = Math.max(0, r.top), x2 = Math.min(innerWidth, r.right), y2 = Math.min(innerHeight, r.bottom);
+  const z = { t: "capture", actif: true, x: Math.round(x), y: Math.round(y), l: Math.max(0, Math.round(x2 - x)), h: Math.max(0, Math.round(y2 - y)), echelle: devicePixelRatio };
+  const k = JSON.stringify(z);
+  if (k !== zoneEnvoyee) { zoneEnvoyee = k; envoyer(z); }
+}
+let survolGeste = false;
+function majEcoute() {
+  const e = edition; if (!e) return;
+  const ecoute = $("ecoute"), actif = !!hote && survolGeste;
+  $("col-geste").classList.toggle("capte", actif);
+  ecoute.classList.toggle("active", actif);
+  if (e.vu) return;  // « Reconnu : … » reste affiché ; il s'efface quand le pointeur revient sur l'encadré
+  ecoute.lastElementChild.textContent = !hote ? "Démonstration : choisissez ci-dessous"
+    : actif ? "En écoute — faites le geste" : "Pointeur ici, puis faites le geste";
+}
+function option(on, contenu, pick) {
+  return el("button", { type: "button", class: "option", "aria-pressed": String(on), onclick: pick }, contenu);
+}
+// ---- Pavé miroir : le modèle au repos, les vrais doigts dès qu'ils touchent le pavé ----------------------
+// Demande. L'agent envoie, seulement pendant une capture (accueil, encadré « 2 Geste ») et le
+// pointeur sur la fenêtre, les contacts normalisés de 0 à 1 : {r : hauteur/largeur du pavé, c : [[id, x, y]]}.
+// Le cadre dessiné prend les proportions du vrai pavé ; les points bougent par transform, une fois par image.
+let rapportPave = 0;  // hauteur/largeur du pavé réel ; 0 tant que l'agent ne l'a pas dit
+const dernierPave = { editeur: null, accueil: null };
+function cadrePave() {  // le rectangle du pavé dans le schéma (240 × 150), aux proportions du vrai
+  const L = 224, H = 134, r = rapportPave || H / L;
+  if (r > H / L) { const l = H / r; return { x: 8 + (L - l) / 2, y: 8, l, h: H }; }
+  const h = L * r; return { x: 8, y: 8 + (H - h) / 2, l: L, h };
+}
+function grillePave() {
+  const c = cadrePave(), f = (n) => Math.round(n * 10) / 10;
+  let h = "";
+  for (let x = c.x + 20; x < c.x + c.l - 4; x += 20) h += `<line class="grille" x1="${f(x)}" y1="${f(c.y + 1)}" x2="${f(x)}" y2="${f(c.y + c.h - 1)}"/>`;
+  for (let y = c.y + 17; y < c.y + c.h - 4; y += 20) h += `<line class="grille" x1="${f(c.x + 1)}" y1="${f(y)}" x2="${f(c.x + c.l - 1)}" y2="${f(y)}"/>`;
+  return h + `<rect class="cadre" x="${f(c.x)}" y="${f(c.y)}" width="${f(c.l)}" height="${f(c.h)}" rx="12"/>`;
+}
+function nouveauRapport(r) {  // le vrai pavé est connu (ou a changé) : les schémas suivent ses proportions
+  if (!(r > 0.2 && r < 1.5) || Math.abs(r - rapportPave) < 0.01) return;
+  rapportPave = r;
+  if (dernierPave.editeur && edition) dessinerPave(dernierPave.editeur);
+  if (dernierPave.accueil && accueil) dessinerPaveAccueil(...dernierPave.accueil);
+}
+function creerMiroir(paveId) {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const m = { contacts: new Map(), derniere: null, prevue: false, mode: "repos", minuteurs: [] };
+  const pave = () => $(paveId), calque = () => $(paveId).querySelector(".pave-direct");
+  const plus_tard = (ms, f) => m.minuteurs.push(setTimeout(f, ms));
+  const annulerMinuteurs = () => { m.minuteurs.forEach(clearTimeout); m.minuteurs = []; };
+  function vider() { calque().replaceChildren(); m.contacts.clear(); }
+  function point(id) {
+    const ligne = document.createElementNS(svgNS, "polyline"); ligne.setAttribute("class", "trainee");
+    const g = document.createElementNS(svgNS, "g"); g.setAttribute("class", "contact");
+    const rond = document.createElementNS(svgNS, "circle"); rond.setAttribute("r", "8"); g.append(rond);
+    calque().prepend(ligne); calque().append(g);  // traînées dessous, points dessus
+    const p = { g, ligne, pts: [], x: 0, y: 0 }; m.contacts.set(id, p); return p;
+  }
+  function repos(fondu) {  // retour au modèle en boucle
+    annulerMinuteurs();
+    const fin = () => { pave().classList.remove("direct", "direct-ok", "direct-rate", "efface"); m.mode = "repos"; vider(); };
+    if (fondu && m.mode !== "repos") { pave().classList.add("efface"); plus_tard(250, fin); } else fin();
+  }
+  function rendre() {
+    m.prevue = false;
+    const f = m.derniere; if (!f) return;
+    if (f.r) nouveauRapport(f.r);
+    const doigts = Array.isArray(f.c) ? f.c : [], c = cadrePave();
+    if (doigts.length) {
+      if (m.mode !== "direct") {  // un nouveau toucher : trace vide, le modèle s'efface
+        annulerMinuteurs(); vider(); m.mode = "direct";
+        pave().classList.remove("direct-ok", "direct-rate", "efface"); pave().classList.add("direct");
+      }
+      const vus = new Set();
+      for (const [id, x, y] of doigts) {
+        const X = c.x + x * c.l, Y = c.y + y * c.h, p = m.contacts.get(id) || point(id);
+        p.x = X; p.y = Y; vus.add(id);
+        p.g.style.transform = `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px)`; p.g.style.opacity = "1";
+        const d = p.pts[p.pts.length - 1];
+        if (!d || Math.hypot(d[0] - X, d[1] - Y) > 1.2) {
+          p.pts.push([X, Y]); if (p.pts.length > 180) p.pts.shift();
+          p.ligne.setAttribute("points", p.pts.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" "));
+        }
+      }
+      for (const [id, p] of m.contacts) if (!vus.has(id)) p.g.style.opacity = "0";  // doigt levé avant les autres
+    } else if (m.mode === "direct") {
+      // Tous les doigts levés : le résultat du geste arrive juste après. Sans résultat validé, le modèle
+      // revient au bout d'une seconde.
+      m.mode = "leve";
+      plus_tard(1000, () => repos(true));
+    }
+  }
+  m.trame = (f) => { m.derniere = f; if (!m.prevue) { m.prevue = true; requestAnimationFrame(rendre); } };
+  // Le geste est jugé : vert (et une onde) s'il est bon, ambre figé puis fondu sinon ; le modèle revient après 1 s.
+  m.resultat = (bon) => {
+    if (m.mode === "repos") return;  // aucun doigt montré (démonstration, ou pointeur hors de la fenêtre)
+    annulerMinuteurs();
+    if (bon) {
+      pave().classList.add("direct-ok");
+      for (const p of m.contacts.values()) {
+        if (p.g.style.opacity === "0") continue;
+        for (const k of ["", " deux"]) { const o = document.createElementNS(svgNS, "circle"); o.setAttribute("r", "8"); o.setAttribute("class", "onde-direct" + k); p.g.append(o); }
+      }
+    } else {
+      pave().classList.add("direct-rate");
+      plus_tard(350, () => pave().classList.add("efface"));  // fondu de 250 ms
+    }
+    // Vert : visible 0,7 s, puis fondu de sortie (250 ms) avant le retour au modèle ; ambre : retour à 1 s.
+    plus_tard(bon ? 700 : 1000, () => repos(true));
+  };
+  m.reinit = () => repos(true);  // jamais de disparition sèche : un tracé encore visible s'efface en 250 ms
+  return m;
+}
+const miroirAccueil = creerMiroir("pave-accueil-cadre"), miroirEditeur = creerMiroir("pave-editeur");
+function miroirActif() {
+  if (accueil && !$("vue-accueil").hidden) return miroirAccueil;
+  if (edition && !$("vue-editeur").hidden) return miroirEditeur;
+  return null;
+}
+
+function dessinerPave(e, cible = "pave") {  // schéma filaire : grille, points de contact, trace animée du mouvement
+  if (cible === "pave") dernierPave.editeur = e;
+  let h = grillePave();
+  const cx = 120, cy = 75;
+  const tete = (x, y, nx, ny) => `<path class="tete" d="M${x - nx * 8 - ny * 6} ${y - ny * 8 + nx * 6}L${x} ${y}L${x - nx * 8 + ny * 6} ${y - ny * 8 - nx * 6}"/>`;
+  if (e.mvt.startsWith("glisser-")) {
+    const v = { "glisser-haut": [0, -1], "glisser-bas": [0, 1], "glisser-gauche": [-1, 0], "glisser-droite": [1, 0] }[e.mvt];
+    const perp = [-v[1], v[0]];
+    for (let i = 0; i < e.doigts; i++) { const o = (i - (e.doigts - 1) / 2) * 22; h += `<circle class="doigt" cx="${cx + perp[0] * o - v[0] * 26}" cy="${cy + perp[1] * o - v[1] * 26}" r="8"/>`; }
+    const x2 = cx + v[0] * (v[0] ? 70 : 46), y2 = cy + v[1] * (v[1] ? 46 : 0);
+    h += `<path class="trace" d="M${cx - v[0] * 8} ${cy - v[1] * 8}L${x2} ${y2}"/>` + tete(x2, y2, v[0], v[1]);
+  } else if (e.mvt === "toucher" || e.mvt === "toucher-long") {  // doigts posés au centre : des ondes (toucher), un cercle de durée (long)
+    for (let i = 0; i < e.doigts; i++) { const x = cx + (i - (e.doigts - 1) / 2) * 22; h += `<circle class="doigt" cx="${x}" cy="${cy}" r="8"/>`; }
+    const l = (e.doigts - 1) * 11 + 22;
+    if (e.mvt === "toucher") h += `<path class="tete" d="M${cx - l} ${cy - 20}Q${cx} ${cy - 34} ${cx + l} ${cy - 20}"/><path class="tete" d="M${cx - l - 10} ${cy - 30}Q${cx} ${cy - 48} ${cx + l + 10} ${cy - 30}" opacity=".55"/>`;
+    else h += `<path class="trace" d="M${cx - l - 14} ${cy}A${l + 14} ${l + 14} 0 1 1 ${cx + l + 14} ${cy}"/><text x="220" y="30" text-anchor="end" font-size="13" font-family="Cascadia Code,Consolas,monospace" fill="currentColor">0,7 s</text>`;
+  } else {
+    const rentre = e.mvt !== "ecarter";
+    for (const [dx, dy] of [[-1, -1], [1, 1]]) {
+      const loin = [cx + dx * 50, cy + dy * 32], pres = [cx + dx * 14, cy + dy * 9];
+      const [de, vers] = rentre ? [loin, pres] : [pres, loin];
+      const ux = vers[0] - de[0], uy = vers[1] - de[1], lg = Math.hypot(ux, uy);
+      h += `<circle class="doigt" cx="${de[0]}" cy="${de[1]}" r="8"/><path class="trace" d="M${de[0]} ${de[1]}L${vers[0]} ${vers[1]}"/>` + tete(vers[0], vers[1], ux / lg, uy / lg);
+    }
+    if (e.mvt === "pincer-2e-cran") h += `<text x="220" y="30" text-anchor="end" font-size="13" font-family="Cascadia Code,Consolas,monospace" fill="currentColor">×2</text>`;
+  }
+  $(cible).innerHTML = h;  // construit ici, sans aucune donnée venant du fichier
+}
+function afficherEditeur() {
+  const e = edition; if (!e) return;
+  $("f-zones").replaceChildren(...ZONES.map((z) => option(e.zone === z.id, [ic(z.ic), el("span", {}, el("b", { texte: z.nom }), el("small", { texte: z.aide }))], () => { e.zone = z.id; afficherEditeur(); })));
+  const s = $("f-appli"), liste = [...new Set([...apps, e.app].filter(Boolean))].sort((a, b) => nomAppli(a).localeCompare(nomAppli(b)));
+  s.replaceChildren(el("option", { value: "", texte: "Toutes les applications" }), ...liste.map((a) => el("option", { value: a, texte: nomAppli(a) + "  ·  " + a })), el("option", { value: "*", texte: "Autre programme…" }));
+  s.value = e.appAutre ? "*" : e.app; $("f-appli-autre").hidden = !e.appAutre;
+  $("f-doigts").replaceChildren(...[2, 3, 4, 5].map((n) => el("button", { type: "button", "aria-pressed": String(e.doigts === n), "aria-label": n + " doigts", texte: String(n), onclick: () => { e.doigts = n; afficherEditeur(); } })));
+  $("f-mvts").replaceChildren(...MVTS.map(([id, nom]) => option(e.mvt === id, [icGeste(e.doigts, id), el("span", { texte: nom })], () => { e.mvt = id; afficherEditeur(); })));
+  const acts = [];
+  for (const a of ACTIONS) { if (a.id === "macro") continue;  // une macro se crée avec l'assistant
+    if (a.groupe) acts.push(el("div", { class: "groupe-titre", texte: a.groupe })); acts.push(option(e.action === a.id, [ic(a.ic), el("span", { texte: a.nom })], () => { e.action = a.id; afficherEditeur(); })); }
+  $("f-actions").replaceChildren(...acts);
+  $("f-touches").hidden = e.action !== "touches"; $("f-lancer").hidden = e.action !== "lancer";
+  e.valeur = e.action === "touches" ? $("f-touches-texte").value.trim() : e.action === "lancer" ? $("f-lancer-texte").value.trim() : "";
+  dessinerPave(e);
+  majEcoute();
+  // La phrase : chaque morceau ramène à sa colonne.
+  const ou = (ZONE[e.zone] || { nom: e.zone }).nom.toLowerCase() + (e.app ? " · " + nomAppli(e.app) : "");
+  const act = e.action === "touches" ? (e.valeur ? "envoyer " + texteTouches(e.valeur).join(" + ") : "envoyer des touches")
+    : e.action === "lancer" ? "ouvrir " + (e.valeur || "…") : (ACTION[e.action] || { nom: "" }).nom.toLowerCase();
+  const jeton = (texte, col) => el("button", { type: "button", class: "jeton", texte, onclick: () => eclairer(col) });
+  $("phrase").replaceChildren(el("span", { class: "mot", texte: "Sur" }), jeton(ou, "col-ou"), el("span", { class: "mot", texte: "quand je fais" }),
+    jeton(texteGeste(e).replace(/^./, (c) => c.toLowerCase()), "col-geste"), el("span", { class: "mot", texte: "alors" }), jeton(act, "col-action"));
+  // Les messages : les mêmes règles que l'agent, et ce que le geste remplacera.
+  const msgs = [], autres = (doc.regles || []).map((r) => [lire(r), JSON.stringify(r)]).filter(([l, j]) => j !== e.origine && l.actif);
+  let bloque = false;
+  if (e.doigts === 2 && (e.zone === "partout" || e.zone === "application")) { bloque = true; msgs.push(["erreur", "À deux doigts, ce geste sert déjà à défiler et à zoomer dans les applications. Choisissez une zone précise, ou trois doigts et plus."]); }
+  if (e.doigts === 2 && e.mvt === "toucher") { bloque = true; msgs.push(["erreur", "Toucher à deux doigts fait déjà le clic droit de Windows. Prenez trois doigts ou plus, ou un toucher long."]); }
+  if (e.action === "touches" && !e.valeur) { bloque = true; msgs.push(["attention", "Indiquez les touches à envoyer."]); }
+  if (e.action === "lancer" && !e.valeur) { bloque = true; msgs.push(["attention", "Indiquez le programme ou l'adresse à ouvrir."]); }
+  if (!bloque) {
+    // Retour d'essai : dire avec quelle règle, et où, ce geste entre en conflit.
+    const meme = autres.find(([l]) => cle(l) === cle(e));
+    if (meme) {
+      const l = meme[0], ou = (ZONE[l.zone] || { nom: l.zone }).nom + (l.app ? " · " + nomAppli(l.app) : "");
+      // Sur une ligne (ellipse en fenêtre très étroite) ; la conséquence complète en infobulle et pour les lecteurs d'écran.
+      const nomConflit = (ACTION[l.action] || { nom: l.action }).nom;
+      msgs.push(["attention", "Conflit : déjà utilisé par « " + nomConflit + " » (" + ou + ")",
+        "Ce geste est déjà utilisé par « " + nomConflit + " » (" + ou + "). En enregistrant, l'ancien sera désactivé."]);
+    }
+    else {
+      const general = autres.find(([l]) => e.app && l.zone === e.zone && !l.app && l.doigts === e.doigts && l.mvt === e.mvt)
+        || autres.find(([l]) => e.zone !== "partout" && l.zone === "partout" && !l.app && l.doigts === e.doigts && l.mvt === e.mvt);
+      if (general) msgs.push(["info", "Priorité : ici, ce geste passera avant « " + (ACTION[general[0].action] || { nom: "" }).nom + " », réglé " + (general[0].zone === "partout" ? "partout." : "pour toutes les applications.")]);
+    }
+  }
+  if (e.doigts >= 3 && e.mvt === "toucher") {  // les tapotements de Windows : recherche (3 doigts), notifications (4)
+    msgs.push(tapGarde(e.doigts) ? ["attention", "Windows utilise encore son tapotement à " + e.doigts + " doigts (" + (e.doigts === 3 ? "recherche" : "centre de notifications") + ") : il agira en même temps que ce geste. Réglez « Tapotements » sur « Rien » dans Paramètres › Pavé tactile."]
+      : ["bon", "Le tapotement à " + e.doigts + " doigts de Windows ne gênera pas ce geste."]);
+  } else if (e.doigts >= 3 && e.mvt !== "toucher-long") {
+    // Doigté ne peut pas bloquer les balayages de Windows (ni pendant la capture, ni ensuite) : il le dit.
+    msgs.push(windowsGarde(e.doigts) ? ["attention", "Windows utilise encore ses balayages à " + e.doigts + " doigts : ils agiront en même temps que ce geste, même pendant que vous le faites ici. Réglez « Balayages » sur « Rien » dans Paramètres › Pavé tactile."]
+      : ["bon", "Les balayages à " + e.doigts + " doigts de Windows ne gêneront pas ce geste."]);
+  }
+  if (e.mvt === "pincer-2e-cran" && e.action === "forcer-fermeture" && doc.reglages && doc.reglages.forcer_fermeture === false)
+    msgs.push(["attention", "La fermeture forcée est désactivée dans « Général » : ce geste fermera normalement."]);
+  const icMsg = { erreur: "alerte", attention: "alerte", info: "coche", bon: "coche" };
+  $("messages").replaceChildren(...msgs.map(([k, t, complet]) => el("div", { class: "msg " + k + (complet ? " ligne" : ""), role: "status", title: complet || false, "aria-label": complet || false },
+    ic(icMsg[k], true), el("span", { texte: t }))));
+  $("b-enregistrer").disabled = bloque;
+  const raison = bloque && msgs.find(([k]) => k === "erreur" || k === "attention");
+  $("b-enregistrer").title = raison ? raison[1] : "";
+  requestAnimationFrame(majZoneCapture);  // les messages ont pu déplacer l'encadré
+}
+function eclairer(id) {
+  const c = $(id); c.scrollIntoView({ block: "nearest" });
+  (c.querySelector('[aria-pressed="true"]') || c).focus({ preventScroll: true });
+  c.classList.add("eclaire"); setTimeout(() => c.classList.remove("eclaire"), 700);
+}
+function enregistrerEditeur() {
+  const e = edition; if (!e || $("b-enregistrer").disabled) return;
+  const [mouvement, direction] = e.mvt.startsWith("glisser-") ? ["glisser", e.mvt.slice(8)] : [e.mvt, null];
+  // La règle d'origine est retrouvée par son contenu : le fichier a pu être relu entre-temps.
+  const index = e.origine ? doc.regles.findIndex((x) => JSON.stringify(x) === e.origine) : -1;
+  const r = index >= 0 ? doc.regles[index] : {};
+  r.nom = (e.app ? nomAppli(e.app) + " · " : "") + ZONE[e.zone].nom + " · " + texteGeste(e) + " → " + (e.action === "touches" ? e.valeur : e.action === "lancer" ? "Ouvrir " + e.valeur : ACTION[e.action].nom);
+  r.contexte = Object.assign({}, r.contexte, { zone: ZONE[e.zone].fichier });
+  if (e.app) r.contexte.application = e.app; else delete r.contexte.application;
+  r.geste = { doigts: e.doigts, mouvement }; if (direction) r.geste.direction = direction;
+  r.action = { type: e.action }; if (e.valeur) r.action.valeur = e.valeur;
+  delete r.actif;
+  let mot = index >= 0 ? "Geste modifié." : "Geste ajouté dans « " + ZONE[e.zone].nom + " ».";
+  for (const x of doc.regles) if (x !== r && x.actif !== false && cle(lire(x)) === cle(e)) { x.actif = false; mot += " L'ancien geste au même endroit est désactivé."; }
+  if (index < 0) doc.regles.push(r);
+  aMontrer = JSON.stringify(r);
+  enregistrer(mot);
+  fermerEditeur(); afficherGestes();
+}
+
+// ---- Général ------------------------------------------------------------------------------------------
+function afficherGeneral() {
+  if (!doc) return;
+  const g = doc.reglages || {};
+  const aff = g.affichage ? normaliser(g.affichage) : g.pointeur === false ? "aucun" : "bulle";
+  $("f-affichage").replaceChildren(...AFFICHAGES.map(([id, nom]) => el("button", { type: "button", "aria-pressed": String(aff === id), texte: nom,
+    onclick: () => { const r = reglages(); r.affichage = id; delete r.pointeur; enregistrer({ bulle: "La bulle affichera l'action près du pointeur.", pointeur: "Le pointeur prendra l'icône de l'action.", aucun: "Plus de retour visuel pendant les gestes." }[id]); afficherGeneral(); } })));
+  $("s-forcer").setAttribute("aria-checked", String(g.forcer_fermeture !== false));
+  const liste = (Array.isArray(g.plein_ecran) ? g.plein_ecran : F11_CONNUES).map(programme);
+  $("f11").replaceChildren(...[...new Set([...F11_CONNUES, ...liste])].map((a) => {
+    const on = liste.includes(a);
+    return el("button", { type: "button", class: "puce", "aria-pressed": String(on), title: a, onclick: () => {
+      reglages().plein_ecran = on ? liste.filter((x) => x !== a) : [...liste, a];
+      enregistrer(nomAppli(a) + (on ? " : F11 désactivé." : " : F11 activé.")); afficherGeneral(); } }, ic(on ? "coche" : "plus", true), el("span", { texte: nomAppli(a) }));
+  }));
+  $("fichier-chemin").textContent = cheminFichier;
+  const n = (doc.regles || []).length, actives = (doc.regles || []).filter((r) => r.actif !== false).length;
+  $("fichier-etat").textContent = erreurFichier ? "Erreur : " + erreurFichier : n + " règles, dont " + actives + " actives" + (luA ? " · lu à " + luA : "") + ". Les journaux ne contiennent jamais le titre des fenêtres.";
+}
+function ajouterF11() {
+  const nom = programme($("f11-nom").value); if (!nom || !doc) return;
+  const r = reglages(), liste = (Array.isArray(r.plein_ecran) ? r.plein_ecran : F11_CONNUES).map(programme);
+  if (!liste.includes(nom)) liste.push(nom);
+  r.plein_ecran = liste; $("f11-nom").value = ""; enregistrer(nomAppli(nom) + " : F11 activé."); afficherGeneral();
+}
+
+// ---- Navigation ----------------------------------------------------------------------------------------
+function montrer(vue) {
+  for (const v of ["gestes", "editeur", "general", "accueil", "macro"]) $("vue-" + v).hidden = v !== vue;
+  document.body.classList.toggle("focus", vue === "accueil");  // l'accueil sans barre latérale ni en-tête
+  // L'en-tête fixe : le titre de la vue ; la recherche et « Nouveau geste » dans Mes gestes ; le retour dans l'éditeur.
+  $("barre-titre").textContent = { gestes: "Mes gestes", general: "Général", editeur: (edition && edition.titre) || "Nouveau geste",
+    macro: macro && macro.origine ? "Modifier la macro" : "Nouvelle macro" }[vue] || "";
+  $("barre-gestes").hidden = vue !== "gestes";
+  $("b-retour").hidden = vue !== "editeur" && vue !== "macro";
+  if (vue !== "macro" && macro) { if (document.body.classList.contains("mode-barre")) envoyer({ t: "enregistreur", quoi: "fin" }); macro = null; finCapture(); }
+  $("barre").classList.remove("ombre");
+  document.querySelectorAll(".nav").forEach((b) => b.dataset.vue === (vue === "editeur" || vue === "macro" ? "gestes" : vue) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  if (vue !== "editeur" && edition) { finCapture(); edition = null; }
+  if (vue !== "accueil" && accueil) { arreterMinuteurs(); accueil = null; finCapture(); envoyer({ t: "accueil-vu" }); }
+  miroirAccueil.reinit(); miroirEditeur.reinit();
+  if (vue === "general") afficherGeneral();
+  $("defile").scrollTo(0, 0);
+}
+
+// ---- Messages de DoigteReglages.exe ----------------------------------------------------------------------
+function recevoir(m) {
+  if (m.t === "regles") {
+    // Le fichier tel qu'il est sur le disque : au chargement, après chaque enregistrement, et quand il
+    // change en dehors de la fenêtre (Bloc-notes, import). La liste montre toujours ce que l'agent lit.
+    cheminFichier = m.chemin || cheminFichier;
+    const avaitErreur = !!erreurFichier;
+    erreurFichier = m.ok === false ? m.erreur || "erreur inconnue" : "";
+    let lu = null;
+    try { lu = JSON.parse(m.texte); if (!Array.isArray(lu.regles)) throw new Error("le champ « regles » (une liste) est introuvable"); }
+    catch (err) { lu = null; if (!erreurFichier) erreurFichier = err.message; }
+    if (lu) doc = lu;
+    luA = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    afficherBandeauFichier(); afficherGestes(); afficherGeneral(); afficherAlertes();
+    aMontrer = null;  // la ligne enregistrée a été montrée sur le fichier relu
+    if (erreurFichier && !avaitErreur) $("defile").scrollTo({ top: 0 });  // le bandeau d'erreur doit se voir
+    if (edition) afficherEditeur();
+    if (m.source === "externe") annoncer(erreurFichier ? "regles.json a changé, mais contient une erreur." : "regles.json a changé : la liste est à jour.", !!erreurFichier);
+    if (m.source === "import" && !erreurFichier) annoncer("Règles importées. L'ancien fichier est gardé dans regles.json.avant.");
+    if (m.source === "recharge") annoncer(erreurFichier ? "regles.json relu : il contient une erreur." : "regles.json rechargé.", !!erreurFichier);
+  } else if (m.t === "etat") {
+    const changeAgent = !!etat.agent !== !!m.agent;
+    etat = m; if (!m.agent) etatAgent = null; afficherEtat(); if (edition) afficherEditeur();
+    if (accueil) { if (changeAgent) afficherAccueil(); else majEcouteAccueil(); }  // sans relancer les animations toutes les 5 s
+  }
+  else if (m.t === "etat-agent") { etatAgent = m.donnees; if (etatAgent && etatAgent.rapport) nouveauRapport(Number(etatAgent.rapport)); afficherEtat(); }
+  else if (m.t === "contacts") { const mi = miroirActif(); if (mi && m.donnees) mi.trame(m.donnees); }  // pavé miroir
+  else if (m.t === "applications") {
+    apps = m.liste || []; $("apps-ouvertes").replaceChildren(...apps.map((a) => el("option", { value: a })));
+    if (edition) afficherEditeur();
+    if (macro && !$("vue-macro").hidden && macro.ecran === 5) afficherMacro();  // la liste des applications
+  } else if (m.t === "enregistre") {
+    if (!m.ok) { annoncer("Pas enregistré : " + m.erreur + ".", true); envoyer({ t: "charger" }); }
+    else annoncer((enAttente || "Enregistré.") + (m.agent ? "" : " Doigté n'est pas lancé : ce sera pris en compte à son démarrage."));
+    enAttente = null;
+  } else if (m.t === "recharge") { if (m.donnees && !m.donnees.ok) annoncer("Doigté n'a pas pu relire le fichier : " + m.donnees.erreur + ".", true); }
+  else if (m.t === "geste") {
+    const g = m.donnees || {};
+    if (macro && macro.ecran === 4 && !$("vue-macro").hidden) {  // assistant de macros : le geste choisi
+      if (g.mouvement) { macro.doigts = Math.min(5, Math.max(2, Number(g.doigts) || 2)); macro.mvt = g.mouvement === "glisser" ? "glisser-" + g.direction : g.mouvement; macro.vu = true; afficherMacro(); }
+    } else if (accueil) recevoirGesteAccueil(g); else recevoirGeste(g);
+  }
+  else if (m.t === "enregistrement") recevoirEnregistrement(m.donnees || {});
+  else if (m.t === "fin-essai") { if (macro) { macro.essai = m.donnees || { ok: false, raison: "?" }; afficherMacro(); } }
+  else if (m.t === "accueil") ouvrirAccueil();
+  else if (m.t === "maj") {  // réponse de « Rechercher » ou « Installer la mise à jour »
+    majTravail = null; majErreur = m.etat === "erreur" ? m.erreur : ""; majLance = m.etat === "lance" ? m.version : "";
+    if (m.etat === "a-jour") annoncer("Doigté est à jour.");
+    else if (m.etat === "dispo") annoncer("Une nouvelle version est disponible.");
+    else if (m.etat === "erreur") annoncer("Mise à jour : " + m.erreur + ".", true);
+    envoyer({ t: "etat" });
+  }
+  else if (m.t === "aller-maj") { montrer("general"); $("ligne-maj").scrollIntoView({ block: "center" }); $("b-maj-installer").hidden ? $("b-maj-chercher").focus() : $("b-maj-installer").focus(); }
+  else if (m.t === "annonce") { if (m.donnees && m.donnees.texte) annoncer(m.donnees.texte, !!m.donnees.erreur); envoyer({ t: "etat" }); }  // un changement d'état de l'agent (pause…)
+  else if (m.t === "theme") document.documentElement.classList.toggle("mica", !!m.mica);  // Mica Alt derrière le shell
+  else if (m.t === "message") annoncer(m.texte, !!m.erreur);
+}
+function recevoirGeste(g) {
+  if (!edition) return;
+  const e = $("ecoute");
+  if (!g.mouvement) { e.lastElementChild.textContent = "Pas reconnu : recommencez plus franchement"; miroirEditeur.resultat(false); return; }
+  edition.doigts = Math.min(5, Math.max(2, Number(g.doigts) || 2));
+  edition.mvt = g.mouvement === "glisser" ? "glisser-" + g.direction : g.mouvement;
+  edition.vu = true; e.classList.add("vu");
+  miroirEditeur.resultat(true);  // reconnu : les doigts passent au vert
+  e.lastElementChild.textContent = "Reconnu : " + texteGeste(edition).toLowerCase();
+  afficherEditeur();
+}
+// ---- Accueil : une minute pour essayer les gestes -------------------------------------------------------
+// Feuille de route, phase Interface : « accueil interactif de 60 secondes ». Proposé une fois au premier
+// lancement (l'agent ouvre cette fenêtre avec --accueil), puis depuis le menu de l'icône et Général. Le geste
+// se fait le pointeur n'importe où sur cette fenêtre : Doigté le décrit au lieu de l'exécuter (la capture de
+// l'éditeur, étendue à toute la page), donc rien ne bouge pendant l'essai.
+// Retour d'essai : barre latérale masquée pendant l'accueil (mode focus), passage automatique
+// après 1 s (annulable), astuce si le geste tarde, contour d'écoute bleu puis vert, schéma animé.
+const ETAPES_ACCUEIL = [
+  { id: "intro" },
+  { mvt: ["glisser-haut"], titre: "Agrandir", consigne: "Posez deux doigts sur le pavé et glissez-les vers le haut.",
+    ou: "Sur la barre de titre d'une fenêtre, elle s'agrandit. Refait, elle reprend sa taille d'avant.", fait: "agrandi la fenêtre",
+    astuce: "Un mouvement franc, d'un ou deux centimètres, avec les deux doigts ensemble." },
+  { mvt: ["glisser-bas"], titre: "Réduire", consigne: "Deux doigts vers le bas.",
+    ou: "Sur la barre de titre, la fenêtre se range dans la barre des tâches.", fait: "réduit la fenêtre",
+    astuce: "Les deux doigts restent posés pendant tout le mouvement, puis se lèvent." },
+  { mvt: ["glisser-gauche", "glisser-droite"], titre: "Moitié d'écran", consigne: "Deux doigts vers la gauche, ou vers la droite.",
+    ou: "Sur la barre de titre, la fenêtre occupe cette moitié de l'écran. Refait du même côté, elle reprend sa taille.", fait: "mis la fenêtre sur cette moitié de l'écran",
+    astuce: "Glissez bien à l'horizontale : un mouvement en biais peut être pris pour un autre geste." },
+  { mvt: ["pincer"], titre: "Fermer", consigne: "Rapprochez deux doigts, comme pour pincer.",
+    ou: "Sur la barre de titre, la fenêtre se ferme comme avec la croix : elle peut encore vous proposer d'enregistrer.", fait: "fermé la fenêtre",
+    astuce: "Posez les deux doigts bien écartés, puis rapprochez-les franchement avant de les lever." },
+  { mvt: ["ecarter"], titre: "Plein écran", consigne: "Écartez deux doigts.",
+    ou: "Sur la barre de titre d'un navigateur, de l'Explorateur ou d'un lecteur vidéo : plein écran. Pour en sortir, pincez tout en haut de l'écran.", fait: "passé l'application en plein écran",
+    astuce: "Partez de deux doigts proches l'un de l'autre, puis éloignez-les franchement." },
+  { mvt: ["pincer-2e-cran"], titre: "Application bloquée", consigne: "Pincez, gardez les doigts posés un instant, puis serrez encore un peu.",
+    ou: "Seulement quand une application ne répond plus : Doigté la ferme de force. Rouvrir les doigts avant de les lever annule toujours.", fait: "fermé de force une application bloquée",
+    astuce: "Sans lever les doigts : pincez, marquez une pause d'une demi-seconde, puis serrez encore un peu." },
+  { id: "fin" }];
+const NB_EXERCICES = ETAPES_ACCUEIL.filter((e) => e.mvt).length;
+const AVANCE_MS = 1000, ASTUCE_MS = 3500;
+let accueil = null;  // { i : l'étape, reussi, retour : [texte, classe], astuce, avance, minuteur, minuteurAstuce, montre }
+
+function ouvrirAccueil() { accueil = { i: 0, reussi: false, retour: null, montre: -1 }; montrer("accueil"); afficherAccueil(); }
+function arreterMinuteurs() { if (!accueil) return; clearTimeout(accueil.minuteur); clearTimeout(accueil.minuteurAstuce); }
+function etapeAccueil(i) {
+  if (!accueil) return;
+  arreterMinuteurs();
+  Object.assign(accueil, { i: Math.min(i, ETAPES_ACCUEIL.length - 1), reussi: false, retour: null, astuce: false, avance: false });
+  miroirAccueil.reinit();  // nouvelle étape : le modèle du geste suivant
+  const e = ETAPES_ACCUEIL[accueil.i];
+  if (e.astuce) accueil.minuteurAstuce = setTimeout(() => { if (accueil && !accueil.reussi) { accueil.astuce = true; afficherAccueil(); } }, ASTUCE_MS);
+  afficherAccueil();
+}
+function majEcouteAccueil() {
+  const a = accueil, ec = $("accueil-ecoute"); if (!a) return;
+  const e = ETAPES_ACCUEIL[a.i], ecoute = !!hote && !!etat.agent && !!e.mvt && !a.reussi;
+  ec.hidden = !e.mvt;
+  ec.className = "ecoute" + (a.retour ? " " + a.retour[1] : ecoute ? " active" : "");
+  ec.lastElementChild.textContent = a.retour ? a.retour[0]
+    : !hote ? "Démonstration : « Simuler le geste » montre la réponse de Doigté."
+    : !etat.agent ? "Doigté n'est pas lancé : il ne peut pas reconnaître vos gestes."
+    : "En écoute : faites le geste sur le pavé.";
+  const p = $("accueil-scene");
+  p.classList.toggle("en-ecoute", ecoute); p.classList.toggle("reussie", !!a.reussi);  // pas « ecoute » : c'est la classe des pastilles
+}
+// Le schéma de l'accueil : doigts qui font le geste en boucle (translation et opacité seulement) ; au repos,
+// deux points qui flottent ; à la réussite, les doigts à l'arrivée et une onde verte.
+function dessinerPaveAccueil(mvt, reussi) {
+  dernierPave.accueil = [mvt, reussi];
+  let h = grillePave();
+  const cx = 120, cy = 75, f = (n) => Math.round(n * 10) / 10;
+  const tete = (x, y, nx, ny) => `<path class="tete" d="M${f(x - nx * 8 - ny * 6)} ${f(y - ny * 8 + nx * 6)}L${f(x)} ${f(y)}L${f(x - nx * 8 + ny * 6)} ${f(y - ny * 8 - nx * 6)}"/>`;
+  const doigts = [];  // [départ x, départ y, arrivée x, arrivée y]
+  if (mvt === "repos") {
+    h += `<g class="flotte"><circle class="doigt" cx="${cx - 14}" cy="${cy}" r="8"/><circle class="doigt" cx="${cx + 14}" cy="${cy}" r="8"/></g>`;
+  } else if (mvt.startsWith("glisser-")) {
+    const v = { "glisser-haut": [0, -1], "glisser-bas": [0, 1], "glisser-gauche": [-1, 0], "glisser-droite": [1, 0] }[mvt];
+    const lg = v[0] ? 84 : 60, perp = [-v[1], v[0]];
+    for (const o of [-11, 11]) {
+      const x = cx + perp[0] * o - v[0] * lg / 2, y = cy + perp[1] * o - v[1] * lg / 2;
+      doigts.push([x, y, x + v[0] * lg, y + v[1] * lg]);
+    }
+    const x2 = cx + v[0] * (lg / 2 + 10), y2 = cy + v[1] * (lg / 2 + 10);
+    h += `<path class="trace" d="M${cx - v[0] * lg / 2} ${cy - v[1] * lg / 2}L${x2} ${y2}"/>` + tete(x2, y2, v[0], v[1]);
+  } else {
+    const rentre = mvt !== "ecarter";
+    for (const [dx, dy] of [[-1, -1], [1, 1]]) {
+      const loin = [cx + dx * 50, cy + dy * 32], pres = [cx + dx * 14, cy + dy * 9];
+      const [de, vers] = rentre ? [loin, pres] : [pres, loin];
+      doigts.push([de[0], de[1], vers[0], vers[1]]);
+      const ux = vers[0] - de[0], uy = vers[1] - de[1], l = Math.hypot(ux, uy);
+      h += `<path class="trace" d="M${de[0]} ${de[1]}L${vers[0]} ${vers[1]}"/>` + tete(vers[0], vers[1], ux / l, uy / l);
+    }
+    if (mvt === "pincer-2e-cran") h += `<text x="220" y="30" text-anchor="end" font-size="13" font-family="Cascadia Code,Consolas,monospace" fill="currentColor">×2</text>`;
+  }
+  const anim = mvt === "pincer-2e-cran" ? "double" : "glisser";
+  for (const [x, y, x2, y2] of doigts) {
+    if (reussi) h += `<circle class="doigt vert" cx="${f(x2)}" cy="${f(y2)}" r="8"/><circle class="onde" cx="${f(x2)}" cy="${f(y2)}" r="8"/><circle class="onde deux" cx="${f(x2)}" cy="${f(y2)}" r="8"/>`;
+    else h += `<g class="anim" style="--anim:${anim};--dx:${f(x2 - x)}px;--dy:${f(y2 - y)}px"><circle class="doigt" cx="${f(x)}" cy="${f(y)}" r="8"/></g>`;
+  }
+  $("pave-accueil").innerHTML = h;  // construit ici, sans aucune donnée venant du fichier
+}
+function afficherAccueil() {
+  const a = accueil; if (!a) return;
+  const e = ETAPES_ACCUEIL[a.i], numero = ETAPES_ACCUEIL.slice(0, a.i + 1).filter((x) => x.mvt).length;
+  $("accueil-etape").textContent = e.mvt ? "Geste " + numero + " sur " + NB_EXERCICES : e.id === "intro" ? "1 minute" : "Terminé";
+  $("t-accueil").textContent = e.mvt ? e.titre : e.id === "intro" ? "Bienvenue dans Doigté" : "Vous connaissez les gestes";
+  $("b-accueil-passer").hidden = e.id === "fin";
+  $("accueil-points").replaceChildren(...ETAPES_ACCUEIL.filter((x) => x.mvt).map((x, k) =>
+    el("i", { class: k < numero - 1 || (k === numero - 1 && a.reussi) || e.id === "fin" ? "fait" : k === numero - 1 ? "cours" : false })));
+  $("accueil-points").setAttribute("aria-hidden", "true");
+  dessinerPaveAccueil(e.mvt ? e.mvt[0] : "repos", a.reussi);
+  const corps = [], actions = [];
+  const lancer = () => hote && !etat.agent ? el("button", { type: "button", class: "btn", texte: "Lancer Doigté", onclick: () => envoyer({ t: "lancer-agent" }) }) : null;
+  if (e.id === "intro") {
+    corps.push(el("p", { class: "accueil-consigne", texte: "Des gestes à deux doigts pour vos fenêtres." }),
+      el("p", { texte: "Doigté agit surtout sur la barre de titre, en haut de chaque fenêtre. Essayez ici les six gestes principaux : pendant l'accueil, Doigté les reconnaît sans rien déplacer." }),
+      el("p", { class: "accueil-ou" }, "Pour tout suspendre, à tout moment : ", el("kbd", { texte: "Ctrl" }), " ", el("kbd", { texte: "Alt" }), " ", el("kbd", { texte: "Échap" }), "."));
+    actions.push(el("button", { type: "button", class: "btn prim", texte: "Commencer", onclick: () => etapeAccueil(1) }), lancer(),
+      el("button", { type: "button", class: "btn fantome", texte: "Plus tard", onclick: () => montrer("gestes") }));
+  } else if (e.mvt) {
+    corps.push(el("p", { class: "accueil-consigne", texte: e.consigne }), el("p", { class: "accueil-ou", texte: e.ou }));
+    if (a.astuce && !a.reussi) corps.push(el("p", { class: "accueil-astuce" }, el("span", {}, el("b", { texte: "Astuce : " }), e.astuce)));
+    if (a.reussi) {
+      const suivant = el("button", { type: "button", class: "btn prim" + (a.avance ? " avance" : ""), onclick: () => etapeAccueil(a.i + 1) }, el("span", { texte: "Suivant" }));
+      if (a.avance) suivant.prepend(el("span", { class: "remplit", style: "--duree:" + AVANCE_MS + "ms", "aria-hidden": "true" }));
+      actions.push(suivant);
+      if (a.avance) actions.push(el("button", { type: "button", class: "btn fantome", texte: "Rester sur ce geste", onclick: () => { clearTimeout(a.minuteur); a.avance = false; afficherAccueil(); } }));
+      else actions.push(el("button", { type: "button", class: "btn fantome", texte: "Refaire", onclick: () => etapeAccueil(a.i) }));
+    } else {
+      if (!hote) actions.push(el("button", { type: "button", class: "btn", texte: "Simuler le geste", onclick: () => {  // démonstration
+        const m = e.mvt[0], glisser = m.startsWith("glisser-");
+        recevoirGesteAccueil({ doigts: 2, mouvement: glisser ? "glisser" : m, direction: glisser ? m.slice(8) : "" });
+      } }));
+      actions.push(lancer(), el("button", { type: "button", class: "btn fantome", texte: "Passer ce geste", onclick: () => etapeAccueil(a.i + 1) }));
+    }
+  } else {
+    const ligne = (mvt, texte) => el("li", {}, icGeste(2, mvt), el("span", { texte }));
+    corps.push(el("ul", { class: "accueil-recap" }, ligne("glisser-haut", "Vers le haut : agrandir"), ligne("glisser-bas", "Vers le bas : réduire"),
+        ligne("glisser-gauche", "Gauche ou droite : moitié d'écran"), ligne("pincer", "Pincer : fermer"),
+        ligne("ecarter", "Écarter : plein écran"), ligne("pincer-2e-cran", "Pincer, pause, serrer : forcer")),
+      el("p", { class: "accueil-ou", texte: "Tous sur la barre de titre. Sur la barre des tâches, deux doigts vers le haut rouvrent une application, et un pincement la ferme." }),
+      el("div", { class: "accueil-urgence" }, ic("pause", true), el("b", { texte: "Pause d'urgence" }),
+        el("span", {}, el("kbd", { texte: "Ctrl" }), " ", el("kbd", { texte: "Alt" }), " ", el("kbd", { texte: "Échap" })),
+        el("span", { texte: "suspend tous les gestes, ou les réactive." })));
+    actions.push(el("button", { type: "button", class: "btn prim", texte: "Voir mes gestes", onclick: () => montrer("gestes") }),
+      el("button", { type: "button", class: "btn fantome", texte: "Recommencer", onclick: () => etapeAccueil(1) }));
+  }
+  $("accueil-corps").replaceChildren(...corps);
+  $("accueil-actions").replaceChildren(...actions.filter(Boolean));
+  majEcouteAccueil();
+  // Changement d'étape : léger glissement latéral et fondu (transform et opacity seulement).
+  if (a.montre !== a.i) {
+    a.montre = a.i;
+    const carte = $("accueil-contenu");
+    if (carte.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      carte.animate([{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+  }
+  requestAnimationFrame(majZoneCapture);
+}
+function recevoirGesteAccueil(g) {
+  const a = accueil, e = ETAPES_ACCUEIL[a.i];
+  if (!e.mvt || a.reussi) return;  // hors exercice, ou déjà réussi : le geste ne fait rien
+  const mvt = g.mouvement === "glisser" ? "glisser-" + g.direction : g.mouvement, doigts = Number(g.doigts) || 2;
+  if (!g.mouvement) a.retour = ["Pas reconnu : recommencez, un peu plus franchement.", "rate"];
+  else if (doigts !== 2) a.retour = ["Avec deux doigts seulement : Doigté en a compté " + doigts + ".", "rate"];
+  else if (e.mvt.includes(mvt)) {
+    arreterMinuteurs();
+    Object.assign(a, { reussi: true, avance: true, astuce: false, retour: ["Réussi. Sur une barre de titre, Doigté aurait " + e.fait + ".", "ok"] });
+    a.minuteur = setTimeout(() => etapeAccueil(a.i + 1), AVANCE_MS);
+  } else if (e.mvt[0] === "pincer-2e-cran" && mvt === "pincer")
+    a.retour = ["C'était un pincement simple : il manque le second serrage.", "rate"];
+  else a.retour = ["Doigté a reconnu « " + texteGeste({ doigts, mvt }).toLowerCase() + " ». Ici : " + e.consigne.charAt(0).toLowerCase() + e.consigne.slice(1), "rate"];
+  if (!a.reussi && e.astuce) a.astuce = true;  // un essai manqué : l'astuce tout de suite
+  miroirAccueil.resultat(!!a.reussi);  // pavé miroir : vert et onde, ou ambre puis retour au modèle
+  afficherAccueil();
+}
+
+// ---- Assistant de macros (phase Macros) -----------------------------------------------------------------
+// Dossier : « on la fait une fois, Doigté la refait ». Six écrans : que faire, montrez-le moi (enregistrement
+// par l'agent, la fenêtre réduite à une barre), relisez (une carte en français par étape), faites le geste,
+// où ça marche, essayez. Une seule étape « touches » ou « lancer » s'enregistre comme une action simple.
+const ECRANS_MACRO = ["Que voulez-vous faire ?", "Montrez-le moi", "Relisez", "Faites le geste", "Où ça marche ?", "Essayez !"];
+const TYPES_MACRO = [
+  { id: "ouvrir", nom: "Ouvrir une application", aide: "Un programme, un document ou une adresse web.", ic: "lancer" },
+  { id: "raccourci", nom: "Appuyer sur un raccourci", aide: "Une combinaison de touches, comme Ctrl + Maj + T.", ic: "touches" },
+  { id: "suite", nom: "Enregistrer une suite d'actions", aide: "Montrez-la une fois au clavier et en cliquant : Doigté la refera.", ic: "reprendre" },
+  { id: "windows", nom: "Action Windows", aide: "Volume, capture d'écran, bureau, verrouillage…", ic: "reglages" }];
+const ACTIONS_WINDOWS = [["Monter le son", "Volume-haut"], ["Baisser le son", "Volume-bas"], ["Couper le son", "Muet"],
+  ["Lecture / pause", "Lecture"], ["Capture d'écran", "Win+Maj+S"], ["Afficher le bureau", "Win+D"], ["Vue des tâches", "Win+Tab"], ["Verrouiller l'ordinateur", "Win+L"]];
+const FAIRE = {  // chaque étape : son icône, son verbe, la clé de sa valeur dans le fichier
+  touches: { ic: "touches", verbe: "Appuyer sur", cle: "valeur", aide: "Ctrl+Entrée" },
+  texte: { ic: "fichier", verbe: "Taper", cle: "valeur", aide: "Bonjour" },
+  attendre: { ic: "horloge", verbe: "Attendre", cle: "ms" },
+  afficher: { ic: "coche", verbe: "Afficher", cle: "message", aide: "Mail envoyé" },
+  lancer: { ic: "lancer", verbe: "Ouvrir", cle: "valeur", aide: "outlook.exe" },
+  cliquer: { ic: "plus", verbe: "Cliquer sur", cle: "nom", aide: "Envoyer" } };
+const ZONES_MACRO = [["partout", "Partout", "zone-partout"], ["application", "Dans une application", "zone-application"],
+  ["barre-de-titre", "Sur la barre de titre", "zone-titre"], ["barre-des-taches", "Sur la barre des tâches", "zone-taches"], ["bureau", "Sur le bureau", "zone-bureau"]];
+let macro = null;
+
+function ouvrirMacro(index) {
+  const r = index == null ? null : doc.regles[index], l = r ? lire(r) : null;
+  const etapes = !r ? [] : l.action === "macro" ? JSON.parse(JSON.stringify(r.action.etapes || []))
+    : [{ faire: l.action === "lancer" ? "lancer" : "touches", valeur: l.valeur }];
+  macro = { ecran: r ? 3 : 1, type: r ? "suite" : null, saisie: "", etapes, doigts: l ? l.doigts : 3, mvt: l ? l.mvt : "glisser-haut",
+    ou: !l ? "partout" : l.app ? "application" : l.zone, app: l ? l.app : "", nom: r && r.nom ? r.nom : "", origine: r ? JSON.stringify(r) : null,
+    vu: false, notes: null, essai: null, enPause: false, montre: -1 };
+  montrer("macro"); afficherMacro();
+}
+const etapeValeur = (s) => s.faire === "attendre" ? s.ms : s[FAIRE[s.faire].cle];
+function etapesValides(m) { return m.etapes.length > 0 && m.etapes.every((s) => FAIRE[s.faire] && String(etapeValeur(s) ?? "").trim() !== ""); }
+function zoneFichierMacro(m) { return m.ou === "application" ? "partout" : m.ou; }
+function conflitMacro(m, doigts = m.doigts, mvt = m.mvt) {  // une autre règle active, même endroit, même geste
+  const z = zoneFichierMacro(m), app = m.ou === "application" ? m.app : "";
+  return (doc.regles || []).find((r) => { if (JSON.stringify(r) === m.origine) return false; const l = lire(r); return l.actif && l.zone === z && l.app === app && l.doigts === doigts && l.mvt === mvt; });
+}
+function suggestionMacro(m) {  // le geste libre le plus proche : plus de doigts, puis une autre direction
+  const mvts = m.mvt.startsWith("glisser-") ? [m.mvt, ...["glisser-haut", "glisser-bas", "glisser-gauche", "glisser-droite"].filter((x) => x !== m.mvt)] : [m.mvt];
+  for (const mv of mvts) for (const d of [m.doigts, 3, 4, 5]) if (d >= 3 && !conflitMacro(m, d, mv)) return { doigts: d, mvt: mv };
+  return null;
+}
+function phraseEtape(s) {
+  const f = FAIRE[s.faire]; if (!f) return s.faire;
+  if (s.faire === "attendre") return "Attendre " + (s.ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " s";
+  if (s.faire === "lancer") return "Ouvrir " + (/\.exe$/i.test(s.valeur) ? nomAppli(s.valeur) : s.valeur);
+  if (s.faire === "touches") return "Appuyer sur " + String(s.valeur).split("+").join(" + ");
+  return f.verbe + " « " + etapeValeur(s) + " »";
+}
+function nomPropose(m) {
+  const utiles = m.etapes.filter((s) => s.faire !== "attendre" && s.faire !== "afficher");
+  if (!utiles.length) return "Macro";
+  const premier = phraseEtape(utiles[0]);
+  return utiles.length === 1 ? premier : premier + " et " + (utiles.length - 1) + (utiles.length > 2 ? " autres étapes" : " autre étape");
+}
+function regleMacro(m) {
+  const [mouvement, direction] = m.mvt.startsWith("glisser-") ? ["glisser", m.mvt.slice(8)] : [m.mvt, null];
+  const r = { nom: (m.nom || nomPropose(m)).trim(), contexte: { zone: ZONE[zoneFichierMacro(m)].fichier }, geste: { doigts: m.doigts, mouvement } };
+  if (m.ou === "application" && m.app) r.contexte.application = m.app;
+  if (direction) r.geste.direction = direction;
+  const seule = m.etapes.length === 1 && (m.etapes[0].faire === "touches" || m.etapes[0].faire === "lancer") ? m.etapes[0] : null;
+  r.action = seule ? { type: seule.faire, valeur: seule.valeur } : { type: "macro", etapes: m.etapes.map((s) => {
+    const k = FAIRE[s.faire].cle, e = { faire: s.faire }; e[k] = s.faire === "attendre" ? Math.round(Number(s.ms)) : String(s[k]).trim(); return e; }) };
+  return r;
+}
+function ecranSuivantValide(m) {
+  if (m.ecran === 1) return m.type === "suite" || (m.type && m.saisie.trim() !== "");
+  if (m.ecran === 2) return false;  // on en sort par l'enregistrement ou « à la main »
+  if (m.ecran === 3) return etapesValides(m);
+  if (m.ecran === 4) return !(m.doigts === 2 && m.mvt === "toucher");  // clic droit de Windows
+  if (m.ecran === 5) return !(m.doigts === 2 && (m.ou === "partout" || m.ou === "application")) && !(m.ou === "application" && !m.app);
+  return true;
+}
+function allerEcranMacro(n) {
+  const m = macro; if (!m) return;
+  if (m.ecran === 1 && n === 2 && m.type !== "suite") {  // une seule étape : pas d'enregistrement
+    m.etapes = [{ faire: m.type === "ouvrir" ? "lancer" : "touches", valeur: m.saisie.trim() }]; n = 3;
+  }
+  if (m.ecran === 3 && n === 2 && m.type !== "suite") n = 1;
+  m.ecran = n; m.vu = false;
+  if (n !== 4) finCapture();
+  afficherMacro();
+}
+function choisirTypeMacro(id) { const m = macro; if (m.type !== id) m.saisie = ""; m.type = id; afficherMacro(); }
+
+function afficherMacro() {
+  const m = macro; if (!m) return;
+  $("barre-titre").textContent = m.origine ? "Modifier la macro" : "Nouvelle macro";
+  $("macro-points").replaceChildren(...ECRANS_MACRO.map((_, k) => el("i", { class: k < m.ecran - 1 ? "fait" : k === m.ecran - 1 ? "cours" : false })));
+  $("macro-compte").textContent = "Étape " + m.ecran + " sur 6";
+  $("macro-titre").textContent = ECRANS_MACRO[m.ecran - 1];
+  const sous = $("macro-sous"), corps = [], pied = [];
+  const bouton = (texte, classe, f, desactive) => el("button", { type: "button", class: "btn " + (classe || ""), texte, onclick: f, disabled: !!desactive });
+  if (m.ecran === 1) {
+    sous.textContent = "Un geste du pavé pourra le faire à votre place.";
+    corps.push(el("div", { class: "tuiles", role: "group", "aria-label": "Type de macro" }, ...TYPES_MACRO.map((t) =>
+      el("button", { type: "button", class: "tuile", "aria-pressed": String(m.type === t.id), onclick: () => choisirTypeMacro(t.id) },
+        ic(t.ic), el("span", {}, el("b", { texte: t.nom }), el("small", { texte: t.aide }))))));
+    if (m.type === "ouvrir") {
+      const champ = el("input", { type: "text", class: "mono", list: "apps-ouvertes", placeholder: "outlook.exe, un document ou https://…", value: m.saisie, "aria-label": "Programme, document ou adresse" });
+      champ.addEventListener("input", () => { m.saisie = champ.value; majPiedMacro(); });
+      corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Que faut-il ouvrir ?" }), champ));
+      if (!m.appsDemandees) { m.appsDemandees = true; envoyer({ t: "applications" }); }  // une fois : la réponse réaffiche
+    } else if (m.type === "raccourci") {
+      const champ = el("input", { type: "text", class: "mono", placeholder: "Cliquez ici puis appuyez sur la combinaison", value: m.saisie, autocomplete: "off", spellcheck: "false", "aria-label": "Raccourci" });
+      champ.addEventListener("keydown", (ev) => { const t = touchesDe(ev); if (t) { ev.preventDefault(); champ.value = t; m.saisie = t; majPiedMacro(); } });
+      champ.addEventListener("input", () => { m.saisie = champ.value; majPiedMacro(); });
+      corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Quel raccourci ?" }), champ));
+    } else if (m.type === "windows") {
+      corps.push(el("div", { class: "puces", role: "group", "aria-label": "Action Windows" }, ...ACTIONS_WINDOWS.map(([nom, v]) =>
+        el("button", { type: "button", class: "puce", "aria-pressed": String(m.saisie === v), onclick: () => { m.saisie = v; afficherMacro(); } }, ic(m.saisie === v ? "coche" : "plus", true), el("span", { texte: nom })))));
+    }
+  } else if (m.ecran === 2) {
+    sous.textContent = "Faites l'action une fois, comme d'habitude : Doigté la note, puis la refera.";
+    corps.push(el("ol", { class: "notes-macro", style: "margin:0;padding-left:20px;line-height:1.7" },
+      el("li", { texte: "« Commencer » lance un compte à rebours, puis cette fenêtre devient une petite barre en bas de l'écran." }),
+      el("li", { texte: "Faites l'action dans l'application voulue, au clavier et en cliquant sur ses boutons." }),
+      el("li", { texte: "Cliquez « Terminer » sur la barre : vous relirez les étapes." })),
+      el("p", { class: "notes-macro", texte: "Les mots de passe ne sont jamais notés. Un clic ailleurs que sur un bouton est ignoré : Doigté retrouve les boutons par leur nom, pas par leur position." }));
+    pied.push(bouton("Écrire les étapes à la main", "fantome", () => allerEcranMacro(3)), bouton("Commencer l'enregistrement", "prim", commencerEnregistrementMacro, !etat.agent));
+    if (!etat.agent) corps.push(el("p", { class: "notes-macro", texte: "Doigté n'est pas lancé : il ne peut pas enregistrer. « Lancer Doigté », en bas à gauche." }));
+  } else if (m.ecran === 3) {
+    sous.textContent = "Chaque étape en une phrase. Modifiez, déplacez, ralentissez ou supprimez.";
+    corps.push(el("ol", { class: "liste-etapes" }, ...m.etapes.map((s, k) => carteEtape(m, s, k))));
+    if (!m.etapes.length) corps.push(el("p", { class: "notes-macro", texte: "Aucune étape pour l'instant : ajoutez-en une ci-dessous." }));
+    const choix = el("select", { "aria-label": "Type d'étape" }, ...Object.keys(FAIRE).map((k) => el("option", { value: k, texte: FAIRE[k].verbe })));
+    corps.push(el("div", { class: "ajout-etape" }, choix, bouton("Ajouter une étape", "", () => {
+      const f = choix.value; m.etapes.push(f === "attendre" ? { faire: f, ms: 1000 } : { faire: f, [FAIRE[f].cle]: "" }); afficherMacro();
+      const champs = $("macro-corps").querySelectorAll(".carte-etape input"); if (champs.length) champs[champs.length - 1].focus(); })));
+    if (m.notes && (m.notes.clicsIgnores || m.notes.motsDePasse))
+      corps.push(el("p", { class: "notes-macro", texte: [m.notes.clicsIgnores ? m.notes.clicsIgnores + (m.notes.clicsIgnores > 1 ? " clics" : " clic") + " ailleurs que sur un bouton n'ont pas été notés." : "",
+        m.notes.motsDePasse ? "Ce que vous avez tapé dans un champ de mot de passe n'a pas été noté." : ""].filter(Boolean).join(" ") }));
+  } else if (m.ecran === 4) {
+    sous.textContent = "Posez vos doigts sur le pavé et faites le geste, le pointeur sur l'encadré. Ou choisissez-le ci-dessous.";
+    const pave = el("div", { class: "pave" }, el("div", { class: "pave-dessin" }, svgPaveMacro()), el("div", { class: "ecoute" + (m.vu ? " vu" : hote && etat.agent ? " active" : ""), id: "macro-ecoute" }, el("i"), el("span", { texte: m.vu ? "Reconnu : " + texteGeste(m).toLowerCase() : hote && etat.agent ? "En écoute — faites le geste" : "Pointeur ici, puis faites le geste" })));
+    const cadre = el("div", { id: "macro-geste" }, pave);
+    cadre.addEventListener("pointerenter", () => { cadre.classList.add("capte"); requestAnimationFrame(majZoneCapture); });
+    cadre.addEventListener("pointerleave", () => cadre.classList.remove("capte"));
+    cadre.addEventListener("wheel", (ev) => { if (hote) ev.preventDefault(); }, { passive: false });
+    const doigts = el("div", { class: "segments", role: "group", "aria-label": "Nombre de doigts" }, ...[2, 3, 4, 5].map((n) => el("button", { type: "button", "aria-pressed": String(m.doigts === n), texte: String(n), onclick: () => { m.doigts = n; m.vu = false; afficherMacro(); } })));
+    const mvts = el("div", { class: "mvts", role: "group", "aria-label": "Mouvement" }, ...MVTS.map(([id, nom]) => option(m.mvt === id, [icGeste(m.doigts, id), el("span", { texte: nom })], () => { m.mvt = id; m.vu = false; afficherMacro(); })));
+    corps.push(el("div", { class: "geste-macro" }, cadre, el("div", { style: "display:flex;flex-direction:column;gap:8px" }, el("span", { class: "champ", texte: "Doigts" }), doigts, el("span", { class: "champ", texte: "Mouvement" }), mvts)));
+    if (m.doigts === 2 && m.mvt === "toucher") corps.push(el("div", { class: "msg erreur" }, ic("alerte", true), el("span", { texte: "Toucher à deux doigts fait déjà le clic droit de Windows : prenez trois doigts ou plus, ou un toucher long." })));
+    const pris = conflitMacro(m);
+    if (pris) {
+      const s = suggestionMacro(m);
+      corps.push(el("div", { class: "msg attention ligne" }, ic("alerte", true), el("span", { texte: "Déjà utilisé par « " + (ACTION[lire(pris).action] || { nom: lire(pris).action }).nom + " » (" + ZONE[lire(pris).zone].nom + ")" + (s ? ". Libre : " + texteGeste(s).toLowerCase() : "") })));
+      if (s) pied.push(bouton("Prendre " + texteGeste(s).toLowerCase(), "", () => { m.doigts = s.doigts; m.mvt = s.mvt; afficherMacro(); }));
+    }
+  } else if (m.ecran === 5) {
+    sous.textContent = "Où ce geste lance-t-il la macro ?";
+    corps.push(el("div", { role: "group", "aria-label": "Où", style: "display:flex;flex-direction:column;gap:2px;max-width:520px" }, ...ZONES_MACRO.map(([id, nom, icz]) =>
+      option(m.ou === id, [ic(icz), el("span", { texte: nom })], () => { m.ou = id; afficherMacro(); }))));
+    if (m.ou === "application") {
+      const s = el("select", { "aria-label": "Application" }, el("option", { value: "", texte: "Choisissez une application…" }),
+        ...[...new Set([...apps, m.app].filter(Boolean))].sort().map((a) => el("option", { value: a, texte: nomAppli(a) + "  ·  " + a })));
+      s.value = m.app; s.addEventListener("change", () => { m.app = s.value; afficherMacro(); });
+      corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Application" }), s));
+      if (!m.appsDemandees) { m.appsDemandees = true; envoyer({ t: "applications" }); }  // une fois : la réponse réaffiche
+    }
+    if (m.doigts === 2 && (m.ou === "partout" || m.ou === "application"))
+      corps.push(el("div", { class: "msg erreur" }, ic("alerte", true), el("span", { texte: "À deux doigts, ce geste sert déjà à défiler et à zoomer dans les applications : choisissez la barre de titre, la barre des tâches ou le bureau, ou revenez au geste pour prendre trois doigts." })));
+    const pris = conflitMacro(m);
+    if (pris) corps.push(el("div", { class: "msg attention ligne", title: "En enregistrant, l'ancien geste sera désactivé." }, ic("alerte", true), el("span", { texte: "Conflit : déjà utilisé par « " + (ACTION[lire(pris).action] || { nom: "" }).nom + " » ici" })));
+  } else {
+    sous.textContent = "Essayez-la une fois, donnez-lui un nom, puis enregistrez.";
+    const r = regleMacro(m), l = lire(r);
+    corps.push(el("div", { class: "phrase resume-macro" }, el("span", { class: "mot", texte: m.ou === "application" ? "Dans" : "Sur" }),
+      el("b", { texte: m.ou === "application" ? nomAppli(m.app) : ZONE[zoneFichierMacro(m)].nom.toLowerCase() }), el("span", { class: "mot", texte: "quand je fais" }),
+      el("b", { texte: texteGeste(l).toLowerCase() }), el("span", { class: "mot", texte: "alors" }), el("b", { texte: r.action.type === "macro" ? "les " + m.etapes.length + " étapes" : phraseEtape(m.etapes[0]).toLowerCase() })));
+    const nom = el("input", { type: "text", value: m.nom || nomPropose(m), "aria-label": "Nom de la macro" });
+    nom.addEventListener("input", () => { m.nom = nom.value; });
+    corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Nom" }), nom));
+    corps.push(el("div", { class: "ecoute etat-essai" + (m.essai ? (m.essai.ok ? " ok" : " rate") : ""), "aria-live": "polite" }, el("i"),
+      el("span", { texte: !m.essai ? "« Essayer une fois » : cette fenêtre s'efface, la macro se joue dans l'application d'avant, puis la fenêtre revient." : m.essai.ok ? "Jouée jusqu'au bout." : "Arrêtée : " + m.essai.raison + "." })));
+    pied.push(bouton("Essayer une fois", "", () => { m.essai = null; envoyer({ t: "essayer-macro", regle: JSON.stringify(regleMacro(m)) }); }, !etat.agent));
+  }
+  const retour = m.ecran > 1 ? bouton("Retour", "fantome", () => allerEcranMacro(m.ecran === 3 && m.type !== "suite" && !m.origine ? 1 : m.ecran - 1)) : null;
+  const suivant = m.ecran === 6 ? bouton("Enregistrer", "prim", enregistrerMacro) : m.ecran === 2 ? null : bouton("Suivant", "prim", () => allerEcranMacro(m.ecran + 1), !ecranSuivantValide(m));
+  if (suivant) suivant.id = "b-macro-suivant";
+  // Une macro déjà enregistrée se supprime d'ici, sur tous les écrans (deux clics : ses étapes ne se refont pas d'un geste).
+  const supprimer = m.origine ? bouton("Supprimer la macro", "danger", (ev) => confirmerSuppression(ev.currentTarget, supprimerMacro)) : null;
+  if (supprimer) supprimer.id = "b-macro-supprimer";
+  $("macro-corps").replaceChildren(...corps);
+  $("macro-pied").replaceChildren(...[retour, supprimer, el("div", { class: "droite" }, ...pied, suivant)].filter(Boolean));
+  if (m.montre !== m.ecran) {  // changement d'écran : glissement et fondu (transform, opacity)
+    m.montre = m.ecran;
+    if ($("macro-contenu").animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      $("macro-contenu").animate([{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+  }
+  requestAnimationFrame(majZoneCapture);
+}
+function majPiedMacro() { const b = $("b-macro-suivant"); if (b && macro) b.disabled = !ecranSuivantValide(macro); }
+function svgPaveMacro() {  // le schéma du geste choisi (même dessin que l'éditeur)
+  const s = document.createElementNS(NS, "svg"); s.id = "pave-macro"; s.setAttribute("viewBox", "0 0 240 150"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "Schéma du geste");
+  requestAnimationFrame(() => { if ($("pave-macro")) dessinerPave({ doigts: macro.doigts, mvt: macro.mvt }, "pave-macro"); });
+  return s;
+}
+function carteEtape(m, s, k) {
+  const f = FAIRE[s.faire];
+  const deplacer = (d) => { const j = k + d; if (j < 0 || j >= m.etapes.length) return; [m.etapes[k], m.etapes[j]] = [m.etapes[j], m.etapes[k]]; afficherMacro(); };
+  const ralentir = () => {  // une demi-seconde de plus après cette étape
+    const suivante = m.etapes[k + 1];
+    if (s.faire === "attendre") s.ms = Math.min(10000, Number(s.ms) + 500);
+    else if (suivante && suivante.faire === "attendre") suivante.ms = Math.min(10000, Number(suivante.ms) + 500);
+    else m.etapes.splice(k + 1, 0, { faire: "attendre", ms: 500 });
+    afficherMacro();
+  };
+  let valeur;
+  if (s.faire === "attendre") {
+    const n = el("input", { type: "text", inputmode: "decimal", value: String(s.ms / 1000).replace(".", ","), "aria-label": "Durée en secondes" });
+    n.addEventListener("input", () => { const v = parseFloat(n.value.replace(",", ".")); if (v >= 0.05 && v <= 10) { s.ms = Math.round(v * 1000); majPiedMacro(); } });
+    valeur = el("span", { class: "ms" }, n, el("span", { class: "verbe", texte: "s" }));
+  } else {
+    valeur = el("input", { type: "text", class: s.faire === "touches" || s.faire === "lancer" ? "mono" : "", value: s[f.cle] || "", placeholder: f.aide, "aria-label": f.verbe });
+    valeur.addEventListener("input", () => { s[f.cle] = valeur.value; majPiedMacro(); });
+    if (s.faire === "touches") valeur.addEventListener("keydown", (ev) => { const t = touchesDe(ev); if (t) { ev.preventDefault(); valeur.value = t; s.valeur = t; majPiedMacro(); } });
+  }
+  const outil = (texte, aria, fn, off) => el("button", { type: "button", class: "btn fantome", texte, "aria-label": aria, title: aria, onclick: fn, disabled: !!off });
+  return el("li", { class: "carte-etape" }, el("span", { class: "num", texte: String(k + 1) }), ic(f ? f.ic : "rien", true),
+    el("span", { class: "verbe", texte: f ? f.verbe : s.faire }), valeur,
+    el("span", { class: "outils" }, outil("↑", "Monter l'étape " + (k + 1), () => deplacer(-1), k === 0), outil("↓", "Descendre l'étape " + (k + 1), () => deplacer(1), k === m.etapes.length - 1),
+      outil("Ralentir", "Une demi-seconde de plus après l'étape " + (k + 1), ralentir), outil("✕", "Supprimer l'étape " + (k + 1), () => { m.etapes.splice(k, 1); afficherMacro(); })));
+}
+// Le raccourci appuyé dans un champ s'écrit de lui-même (« Ctrl+Maj+T ») ; null : laisser la frappe.
+function touchesDe(ev) {
+  if (["Control", "Alt", "Shift", "Meta"].includes(ev.key)) return null;
+  const special = /^F\d{1,2}$/.test(ev.key) || (ev.key in NOMS_TOUCHES && !["Backspace", "Delete", " "].includes(ev.key));
+  if (!(ev.ctrlKey || ev.altKey || ev.metaKey) && !special) return null;
+  const t = []; if (ev.ctrlKey) t.push("Ctrl"); if (ev.altKey) t.push("Alt"); if (ev.shiftKey) t.push("Maj"); if (ev.metaKey) t.push("Win");
+  t.push(NOMS_TOUCHES[ev.key] || (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key));
+  return t.join("+");
+}
+
+// Enregistrement : compte à rebours, la fenêtre devient une barre, l'agent écoute jusqu'à « Terminer ».
+function commencerEnregistrementMacro() {
+  const d = $("decompte"); d.hidden = false;
+  let n = 3; $("decompte-chiffre").textContent = n;
+  const pas = () => {
+    n--;
+    if (n > 0) { $("decompte-chiffre").textContent = n; setTimeout(pas, 1000); return; }
+    d.hidden = true;
+    macro.enPause = false; $("barre-enr").classList.remove("en-pause"); $("b-enr-pause").textContent = "Pause";
+    $("barre-enr-titre").textContent = "Enregistrement en cours"; $("barre-enr-compte").textContent = "Faites l'action dans l'application voulue.";
+    document.body.classList.add("mode-barre"); $("barre-enr").hidden = false;
+    envoyer({ t: "barre", actif: true });
+    envoyer({ t: "enregistreur", quoi: "debut" });
+  };
+  setTimeout(pas, 1000);
+}
+function recevoirEnregistrement(d) {
+  if (!macro) return;
+  const n = (d.etapes || []).length;
+  $("barre-enr-compte").textContent = n ? n + (n > 1 ? " étapes notées" : " étape notée") + (d.clicsIgnores ? " · " + d.clicsIgnores + " clic(s) ignoré(s)" : "") : "Faites l'action dans l'application voulue.";
+  if (!d.fini) return;
+  document.body.classList.remove("mode-barre"); $("barre-enr").hidden = true;
+  envoyer({ t: "barre", actif: false });
+  if (d.erreur) { annoncer("Enregistrement impossible : " + d.erreur + ".", true); return; }
+  macro.etapes = d.etapes || []; macro.notes = { clicsIgnores: d.clicsIgnores || 0, motsDePasse: d.motsDePasse || 0 };
+  allerEcranMacro(3);
+}
+// Premier clic : le bouton demande confirmation pendant 3 s ; second clic : la suppression a lieu.
+function confirmerSuppression(btn, faire) {
+  if (btn.dataset.arme) { desarmer(btn); faire(); return; }
+  btn.dataset.texte = btn.textContent;
+  btn.textContent = "Confirmer la suppression"; btn.classList.add("arme");
+  btn.dataset.arme = setTimeout(() => desarmer(btn), 3000);
+}
+function desarmer(btn) {
+  if (!btn.dataset.arme) return;
+  clearTimeout(+btn.dataset.arme); btn.textContent = btn.dataset.texte; btn.classList.remove("arme"); delete btn.dataset.arme;
+}
+function supprimerMacro() {
+  const m = macro; if (!m || !m.origine || !doc) return;
+  const i = doc.regles.findIndex((x) => JSON.stringify(x) === m.origine);
+  if (i >= 0) { const nom = doc.regles[i].nom; doc.regles.splice(i, 1); enregistrer(nom ? "Macro supprimée : « " + nom + " »." : "Macro supprimée."); }
+  macro = null; montrer("gestes"); afficherGestes();
+}
+function enregistrerMacro() {
+  const m = macro; if (!m || !doc) return;
+  const r = regleMacro(m), index = m.origine ? doc.regles.findIndex((x) => JSON.stringify(x) === m.origine) : -1;
+  let mot = index >= 0 ? "Macro modifiée." : "Macro enregistrée : « " + r.nom + " ».";
+  const k = cle(lire(r));
+  for (const x of doc.regles) if (x !== doc.regles[index] && x.actif !== false && cle(lire(x)) === k) { x.actif = false; mot += " L'ancien geste au même endroit est désactivé."; }
+  if (index >= 0) doc.regles[index] = r; else doc.regles.push(r);
+  aMontrer = JSON.stringify(r);
+  enregistrer(mot);
+  macro = null; montrer("gestes"); afficherGestes();
+}
+
+if (hote) hote.addEventListener("message", (ev) => recevoir(ev.data));
+
+// ---- Branchements ----------------------------------------------------------------------------------------
+document.querySelectorAll("svg[data-ic]").forEach((s) => { const n = ic(s.dataset.ic, s.classList.contains("p")); s.classList.forEach((c) => n.classList.add(c)); s.replaceWith(n); });
+$("logo").innerHTML = ICONES.logo || "";
+document.querySelectorAll(".nav").forEach((b) => b.addEventListener("click", () => montrer(b.dataset.vue)));
+$("b-nouveau").addEventListener("click", () => { if (doc) ouvrirEditeur(null); });
+$("b-retour").addEventListener("click", () => { if (macro) montrer("gestes"); else fermerEditeur(); });
+$("b-nouvelle-macro").addEventListener("click", () => { if (doc) ouvrirMacro(null); });
+$("b-enr-fin").addEventListener("click", () => { $("barre-enr-titre").textContent = "Fin de l'enregistrement…"; envoyer({ t: "enregistreur", quoi: "fin" }); });
+$("b-enr-pause").addEventListener("click", () => {
+  if (!macro) return;
+  macro.enPause = !macro.enPause; envoyer({ t: "enregistreur", quoi: macro.enPause ? "pause" : "reprise" });
+  $("barre-enr").classList.toggle("en-pause", macro.enPause); $("b-enr-pause").textContent = macro.enPause ? "Reprendre" : "Pause";
+  $("barre-enr-titre").textContent = macro.enPause ? "Enregistrement en pause" : "Enregistrement en cours";
+});
+$("b-annuler").addEventListener("click", fermerEditeur);
+$("b-enregistrer").addEventListener("click", enregistrerEditeur);
+$("b-supprimer").addEventListener("click", (ev) => confirmerSuppression(ev.currentTarget, () => {
+  if (!edition || !edition.origine) return;
+  const i = doc.regles.findIndex((x) => JSON.stringify(x) === edition.origine);
+  if (i >= 0) { doc.regles.splice(i, 1); enregistrer("Geste supprimé."); }
+  fermerEditeur(); afficherGestes();
+}));
+$("b-pause").addEventListener("click", () => envoyer({ t: etat.agent ? "pause" : "lancer-agent" }));
+$("f-appli").addEventListener("change", (ev) => {
+  if (ev.target.value === "*") { edition.appAutre = true; edition.app = programme($("f-appli-autre").value); $("f-appli-autre").hidden = false; $("f-appli-autre").focus(); }
+  else { edition.appAutre = false; edition.app = ev.target.value; }
+  afficherEditeur();
+});
+$("f-appli-autre").addEventListener("input", (ev) => { edition.app = programme(ev.target.value); afficherEditeur(); $("f-appli-autre").focus(); });
+for (const id of ["f-touches-texte", "f-lancer-texte"]) $(id).addEventListener("input", () => afficherEditeur());
+const NOMS_TOUCHES = { Enter: "Entrée", Escape: "Échap", " ": "Espace", Backspace: "Retour", Delete: "Suppr", Insert: "Inser", Home: "Début", End: "Fin",
+  PageUp: "Page-haut", PageDown: "Page-bas", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite", PrintScreen: "Impr-écran" };
+$("f-touches-texte").addEventListener("keydown", (ev) => {  // la combinaison appuyée s'écrit d'elle-même
+  if (["Control", "Alt", "Shift", "Meta"].includes(ev.key)) return;
+  const special = /^F\d{1,2}$/.test(ev.key) || (ev.key in NOMS_TOUCHES && !["Backspace", "Delete", " "].includes(ev.key));
+  if (!(ev.ctrlKey || ev.altKey || ev.metaKey) && !special) return;
+  ev.preventDefault();
+  const t = []; if (ev.ctrlKey) t.push("Ctrl"); if (ev.altKey) t.push("Alt"); if (ev.shiftKey) t.push("Maj"); if (ev.metaKey) t.push("Win");
+  t.push(NOMS_TOUCHES[ev.key] || (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key));
+  ev.target.value = t.join("+"); afficherEditeur();
+});
+$("s-forcer").addEventListener("click", () => { if (!doc) return; const r = reglages(), on = r.forcer_fermeture !== false; r.forcer_fermeture = !on; enregistrer(on ? "Le double pincement fermera normalement." : "Le double pincement peut de nouveau forcer la fermeture."); afficherGeneral(); });
+$("s-demarrage").addEventListener("click", () => envoyer({ t: "demarrage", actif: !etat.demarrage }));
+$("b-f11").addEventListener("click", ajouterF11);
+$("f11-nom").addEventListener("keydown", (ev) => { if (ev.key === "Enter") ajouterF11(); });
+$("b-importer").addEventListener("click", () => envoyer({ t: "importer" }));
+$("b-exporter").addEventListener("click", () => envoyer({ t: "exporter" }));
+$("b-recharger").addEventListener("click", () => envoyer({ t: "recharger" }));
+document.querySelectorAll("[data-ouvrir]").forEach((b) => b.addEventListener("click", () => envoyer({ t: "ouvrir", quoi: b.dataset.ouvrir })));
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && edition) fermerEditeur(); });
+// Jamais de zoom : un pincement au pavé arrive comme « Ctrl + molette » (retour d'essai).
+document.addEventListener("wheel", (ev) => { if (ev.ctrlKey) ev.preventDefault(); }, { passive: false });
+document.addEventListener("keydown", (ev) => { if (ev.ctrlKey && ["+", "-", "=", "0"].includes(ev.key)) ev.preventDefault(); });
+// L'encadré « 2 Geste » : survolé, il écoute ; deux doigts dessus ne font pas défiler la page.
+$("col-geste").addEventListener("pointerenter", () => { survolGeste = true; if (edition) { edition.vu = false; $("ecoute").classList.remove("vu"); } majEcoute(); majZoneCapture(); });
+$("col-geste").addEventListener("pointerleave", () => { survolGeste = false; majEcoute(); });
+$("col-geste").addEventListener("wheel", (ev) => { if (edition && hote) ev.preventDefault(); }, { passive: false });
+$("defile").addEventListener("scroll", () => requestAnimationFrame(majZoneCapture), { passive: true });
+// En-tête : ombre légère seulement quand le contenu défile dessous.
+$("defile").addEventListener("scroll", () => $("barre").classList.toggle("ombre", $("defile").scrollTop > 2), { passive: true });
+// Recherche des gestes : à la frappe ; Ctrl+F la place ; Échap l'efface.
+$("recherche").addEventListener("input", () => afficherGestes());
+$("recherche").addEventListener("keydown", (ev) => { if (ev.key === "Escape" && ev.target.value) { ev.stopPropagation(); ev.target.value = ""; afficherGestes(); } });
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey && !ev.altKey && ev.key.toLowerCase() === "f" && !$("vue-gestes").hidden) { ev.preventDefault(); $("recherche").focus(); $("recherche").select(); }
+});
+window.addEventListener("resize", () => requestAnimationFrame(majZoneCapture));
+$("b-admin").addEventListener("click", () => envoyer({ t: "mode-admin", actif: !((etat.agent && etatAgent && etatAgent.admin) || etat.modeAdmin) }));
+$("b-accueil").addEventListener("click", ouvrirAccueil);
+// Toast : il attend tant que le pointeur est dessus, puis s'efface 1,5 s après.
+$("annonce").addEventListener("pointerenter", () => clearTimeout(annoncer.m));
+$("annonce").addEventListener("pointerleave", () => { if (!$("annonce").classList.contains("cache")) { clearTimeout(annoncer.m); annoncer.m = setTimeout(() => $("annonce").classList.add("cache"), 1500); } });
+// Pendant l'accueil, deux doigts sur la page ne la font pas défiler (Doigté pose aussi son bouclier).
+document.addEventListener("wheel", (ev) => { if (accueil && hote) ev.preventDefault(); }, { passive: false });
+$("b-accueil-passer").addEventListener("click", () => montrer("gestes"));
+$("b-admin-relancer").addEventListener("click", () => { $("b-admin-relancer").disabled = true; envoyer({ t: "relancer-admin" }); setTimeout(() => { $("b-admin-relancer").disabled = false; }, 5000); });
+window.addEventListener("focus", () => { envoyer({ t: "etat" }); if (edition) afficherEditeur(); });
+window.addEventListener("blur", () => { if (edition) afficherEditeur(); });
+setInterval(() => envoyer({ t: "etat" }), 5000);
+afficherEtat();
+afficherGestes();
+envoyer({ t: "charger" });
+if (!hote && location.hash === "#accueil") ouvrirAccueil();  // démonstration de l'accueil dans un navigateur
+
+// ---- Démonstration (page ouverte dans un navigateur, sans DoigteReglages.exe) -----------------------------
+function demo(m) {
+  const rep = (r) => setTimeout(() => recevoir(r), 20);
+  const regle = (zone, doigts, mvt, dir, type, valeur, app) => ({ nom: "", contexte: Object.assign({ zone }, app ? { application: app } : {}),
+    geste: Object.assign({ doigts, mouvement: mvt }, dir ? { direction: dir } : {}), action: Object.assign({ type }, valeur ? { valeur } : {}) });
+  if (m.t === "charger") demo({ t: "etat" });
+  if (m.t === "charger") rep({ t: "regles", ok: true, chemin: "C:\\Doigte\\regles.json", texte: JSON.stringify({ version: 1, reglages: { affichage: "bulle", forcer_fermeture: true, plein_ecran: F11_CONNUES }, regles: [
+    regle("barre de titre", 2, "glisser", "haut", "agrandir-ou-taille-d-avant"), regle("barre de titre", 2, "glisser", "bas", "réduire"),
+    regle("barre de titre", 2, "glisser", "gauche", "moitié-gauche"), regle("barre de titre", 2, "glisser", "droite", "moitié-droite"),
+    regle("barre de titre", 2, "écarter", null, "plein-écran"), regle("barre de titre", 2, "pincer", null, "fermer"),
+    regle("barre de titre", 2, "pincer-2e-cran", null, "forcer-fermeture"), regle("haut du plein écran", 2, "pincer", null, "sortir-plein-écran"),
+    regle("barre des tâches", 2, "glisser", "haut", "ouvrir-depuis-la-barre"), regle("barre des tâches", 2, "pincer", null, "fermer"),
+    regle("barre des tâches", 2, "pincer-2e-cran", null, "forcer-fermeture"), regle("partout", 3, "glisser", "bas", "touches", "Win+D"),
+    regle("partout", 3, "glisser", "haut", "touches", "Win+Tab"), regle("barre de titre", 3, "glisser", "bas", "touches", "Ctrl+Maj+T", "brave.exe"),
+    regle("bureau", 3, "glisser", "gauche", "lancer", "notepad.exe")] }) });
+  else if (m.t === "etat" || m.t === "pause") { rep({ t: "etat", agent: true, demarrage: false, demarrageEtat: "non", modeAdmin: false, windows3: 0, windows4: null }); rep({ t: "etat-agent", donnees: { admin: false, pause: m.t === "pause" ? !(etatAgent && etatAgent.pause) : !!(etatAgent && etatAgent.pause) } }); }
+  else if (m.t === "applications") rep({ t: "applications", liste: ["brave.exe", "outlook.exe", "notepad.exe"] });
+  else if (m.t === "enregistrer") { rep({ t: "enregistre", ok: true, agent: true }); rep({ t: "regles", ok: true, chemin: cheminFichier, texte: m.texte }); }
+  else if (m.t === "recharger") rep({ t: "regles", ok: true, chemin: cheminFichier, texte: serialiser(), source: "recharge" });
+}
+</script>
+</body>
+</html>

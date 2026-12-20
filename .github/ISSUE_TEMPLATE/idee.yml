@@ -1,0 +1,22 @@
+name: Idée
+description: Un geste, une action ou un réglage qui manque.
+labels: [idée]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Ce que vous voulez faire, avant la solution.
+      placeholder: "Je veux fermer un onglet du navigateur sans viser la petite croix."
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Votre proposition
+      placeholder: "Pincer à 3 doigts dans le navigateur envoie Ctrl+W."
+  - type: textarea
+    id: autres
+    attributes:
+      label: Ce que vous avez essayé
+      description: Une règle existante, un raccourci de Windows…

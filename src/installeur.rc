@@ -1,0 +1,5 @@
+// Doigté : l'installeur. Les deux programmes y sont intégrés (build.ps1 les compile avant lui).
+101 ICON "icones\\doigte.ico"
+201 RCDATA "..\\bin\\DoigteAgent.exe"
+202 RCDATA "..\\bin\\DoigteReglages.exe"
+1 24 "installeur.manifest"
