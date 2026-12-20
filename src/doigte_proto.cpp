@@ -3857,8 +3857,36 @@ void terminer(const char* raison) {
   }
 }
 
+// Retour d'essai : en déplaçant une fenêtre au pavé (un doigt tient le clic, un autre glisse),
+// Doigté voyait deux doigts sur une barre de titre et prenait un geste. Un bouton de souris enfoncé, ou une fenêtre en
+// cours de déplacement ou de redimensionnement : ce n'est pas un geste. Rien n'est pris jusqu'à ce que tous les doigts
+// se lèvent, même si le déplacement commence au milieu d'un geste.
+void annulerGesteEnCours();  // plus bas
+bool g_deplacementFenetre = false, g_ignorerJusquALever = false;
+bool boutonEnfonce() {
+  return ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
+}
+void ignorerGeste(const char* raison) {
+  if (!g_ignorerJusquALever) ecrire("%s · geste ignoré : %s.\n", horodatage().c_str(), raison);
+  g_ignorerJusquALever = true;
+  annulerGesteEnCours();
+}
+void CALLBACK surDeplacementFenetre(HWINEVENTHOOK, DWORD evenement, HWND, LONG, LONG, DWORD, DWORD) {
+  g_deplacementFenetre = evenement == EVENT_SYSTEM_MOVESIZESTART;
+  if (g_deplacementFenetre && g_s.actif) ignorerGeste("une fenêtre est déplacée ou redimensionnée");
+}
+
 void surTrame(std::vector<Contact>& actifs) {
   if (g_pause) return;  // en pause, Doigté ne réagit à rien
+  if (g_ignorerJusquALever) {  // déplacement ou clic tenu : on attend que tous les doigts se lèvent
+    if (actifs.empty()) g_ignorerJusquALever = false;
+    return;
+  }
+  if (actifs.size() >= 2 && (g_deplacementFenetre || boutonEnfonce())) {
+    ignorerGeste(g_deplacementFenetre ? "une fenêtre est déplacée ou redimensionnée"
+                                      : "un bouton est enfoncé (déplacement, sélection ou clic droit au pavé)");
+    return;
+  }
   std::sort(actifs.begin(), actifs.end(), [](const Contact& a, const Contact& b) { return a.id < b.id; });
   if (g_opt.brut) {
     std::string t = "  trame :";
@@ -4183,6 +4211,41 @@ int testerBloquants() {
   retenirSignaturesPave();
   verifier("la reprise retient la nouvelle description", !noterSignaturePave("ESSAI_0000", "4 doigts · X 0 à 2000"));
   RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", NOM_ESSAI);
+
+  printf("Déplacer une fenêtre au pavé n'est pas un geste (retour d'essai)\n");
+  {
+    // Un vrai déplacement au clavier (Alt+Espace › Déplacer) : Windows annonce le début et la fin comme pour la souris.
+    HWINEVENTHOOK crochet = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, surDeplacementFenetre, 0, 0, WINEVENT_OUTOFCONTEXT);
+    HWND f = CreateWindowExW(0, wc.lpszClassName, L"Doigté · fenêtre à déplacer", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 240, 200, 500, 300,
+                             nullptr, nullptr, wc.hInstance, nullptr);
+    SetForegroundWindow(f);
+    static bool vuPendant = false;
+    vuPendant = false;
+    SetTimer(f, 1, 150, [](HWND h, UINT, UINT_PTR, DWORD) {  // pendant la boucle de déplacement : on note, puis Échap
+      vuPendant = g_deplacementFenetre;
+      KillTimer(h, 1);
+      PostMessageW(h, WM_KEYDOWN, VK_ESCAPE, 0);
+    });
+    SendMessageW(f, WM_SYSCOMMAND, SC_MOVE, 0);  // rend la main à la fin du déplacement
+    MSG msg;
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+    verifier("Windows annonce le déplacement pendant qu'il a lieu", vuPendant);
+    verifier("et sa fin", !g_deplacementFenetre);
+    DestroyWindow(f);
+    UnhookWinEvent(crochet);
+    // Deux doigts pendant un déplacement : ignorés jusqu'à ce que tous se lèvent, même si le déplacement finit avant.
+    std::vector<Contact> deux = {{1, 0.30, 0.30}, {2, 0.50, 0.30}}, aucun;
+    g_ignorerJusquALever = false;
+    surDeplacementFenetre(nullptr, EVENT_SYSTEM_MOVESIZESTART, nullptr, 0, 0, 0, 0);
+    surTrame(deux);
+    verifier("deux doigts pendant le déplacement : pas de geste", !g_s.actif && g_ignorerJusquALever);
+    surDeplacementFenetre(nullptr, EVENT_SYSTEM_MOVESIZEEND, nullptr, 0, 0, 0, 0);
+    deux[1].x = 0.70;
+    surTrame(deux);
+    verifier("déplacement fini, doigts toujours posés : toujours rien", !g_s.actif && g_ignorerJusquALever);
+    surTrame(aucun);
+    verifier("doigts levés : Doigté écoute de nouveau", !g_ignorerJusquALever);
+  }
 
   printf("Test 5 · une question en attente est ramenée, jamais forcée\n");
   std::vector<Regle> rs;
@@ -5613,6 +5676,8 @@ int main(int argc, char** argv) {
   ouvrirJournal();
   demarrerBarre();
   appliquerChangementPave();  // un changement vu au lancement attendait l'icône
+  // Une fenêtre déplacée ou redimensionnée (par n'importe quel moyen) : pas de geste pendant ce temps.
+  SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, surDeplacementFenetre, 0, 0, WINEVENT_OUTOFCONTEXT);
   chargerRegles(true);  // crée regles.json avec les gestes du MVP s'il manque
   if (AGENT && !maj::source().empty()) {
     // Mises à jour : 30 s après le lancement (pour ne pas peser sur l'ouverture de session), puis toutes les

@@ -4,6 +4,11 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+## [0.1.6] - 2026-12-20
+
+### Corrigé
+- Déplacer ou redimensionner une fenêtre au pavé ne déclenche plus de geste Doigté : pendant un déplacement, ou tant qu'un bouton est enfoncé (clic tenu, sélection, clic droit), rien n'est pris jusqu'à ce que tous les doigts se lèvent.
+
 ## [0.1.5] - 2026-12-20
 
 ### Ajouté
@@ -62,7 +67,8 @@ Première version publique.
 - Mode administrateur, pour agir sur les fenêtres lancées en administrateur.
 - Installeur unique, avec désinstallation, et mises à jour vérifiées par signature.
 
-[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.5...HEAD
+[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.6
 [0.1.5]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.5
 [0.1.4]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.4
 [0.1.3]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.3

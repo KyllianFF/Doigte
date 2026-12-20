@@ -39,7 +39,8 @@ Essayez « pincer » et « glisser vers le haut » sur la barre de titre de : Ch
 **Réussi si :**
 - chaque barre de titre réagit ; l'application administrateur affiche la bulle ambre (ou agit, en mode administrateur) ;
 - les mêmes gestes faits **hors** des barres de titre (au milieu d'une page, sur le bureau) ne font jamais rien qu'ils ne devraient pas ;
-- une application figée ne fige pas Doigté.
+- une application figée ne fige pas Doigté ;
+- déplacer ou redimensionner une fenêtre au pavé (clic tenu, ou glisser à deux doigts sur la barre de titre en tenant le clic) ne déclenche jamais de geste ; le journal montre `geste ignoré`.
 
 ## Test 4 · Plusieurs écrans
 
