@@ -748,7 +748,8 @@ void sonderBarre() {
 }
 
 // --- Actions ------------------------------------------------------------------
-enum class Geste { Aucun, Ecarter, Pincer, PincerFort, Haut, Bas, Gauche, Droite, Toucher, ToucherLong };
+enum class Geste { Aucun, Ecarter, Pincer, PincerFort, Haut, Bas, Gauche, Droite, Toucher, ToucherLong,
+                   HautGauche, HautDroite, BasGauche, BasDroite };  // diagonales : retour d'essai
 // Toucher : posés puis levés en moins de 250 ms ; toucher long : immobiles au moins 700 ms, validé au
 // relâchement comme les autres gestes. « Immobiles » : moins de 0,03 largeur de pavé (≈ 3,5 mm) de
 // déplacement et de variation d'écart pendant tout le geste.
@@ -772,6 +773,10 @@ const char* nomGeste(Geste g) {
     case Geste::Droite: return "glisser à droite";
     case Geste::Toucher: return "toucher";
     case Geste::ToucherLong: return "toucher long";
+    case Geste::HautGauche: return "glisser en haut à gauche";
+    case Geste::HautDroite: return "glisser en haut à droite";
+    case Geste::BasGauche: return "glisser en bas à gauche";
+    case Geste::BasDroite: return "glisser en bas à droite";
     default: return "aucun";
   }
 }
@@ -1080,6 +1085,11 @@ const std::vector<Regle>& reglesActives() {
   }
   return defaut;
 }
+bool diagonalesUtilisees() {
+  for (const Regle& r : reglesActives())
+    if (r.actif && r.mouvement == "glisser" && r.direction.find('-') != std::string::npos) return true;
+  return false;
+}
 
 ULONGLONG dateFichier(const std::wstring& chemin) {
   WIN32_FILE_ATTRIBUTE_DATA a{};
@@ -1192,6 +1202,17 @@ std::string zoneDeRegle(const std::string& zone) {
 // La règle la plus précise pour ce geste ici : une application nommée l'emporte sur une zone, qui
 // l'emporte sur « partout » ; à égalité, la première du fichier. Le 2e cran de pincement, sans règle
 // à lui, se comporte comme un pincement simple.
+// Les diagonales (retour d'essai). Pour ne rien changer aux gestes existants, elles ne sont reconnues
+// que si une règle active en utilise une, et seulement entre 30° et 60° ; sans règle diagonale à cet endroit, le
+// geste vaut la direction la plus proche (g_dernierGlissement garde le vecteur du dernier glissement diagonal).
+bool diagonalesUtilisees();
+double g_dernierGlissementX = 0, g_dernierGlissementY = 0;
+Geste directionProche(Geste diagonale) {
+  bool haut = diagonale == Geste::HautGauche || diagonale == Geste::HautDroite;
+  bool gauche = diagonale == Geste::HautGauche || diagonale == Geste::BasGauche;
+  if (std::fabs(g_dernierGlissementX) > std::fabs(g_dernierGlissementY)) return gauche ? Geste::Gauche : Geste::Droite;
+  return haut ? Geste::Haut : Geste::Bas;
+}
 const Regle* trouverRegle(Geste g, const Contexte& c, size_t doigts) {
   const std::string z = zoneDeRegle(c.zone);
   auto cherche = [&](const char* mvt, const char* dir) -> const Regle* {
@@ -1215,6 +1236,14 @@ const Regle* trouverRegle(Geste g, const Contexte& c, size_t doigts) {
     case Geste::Pincer: return cherche("pincer", nullptr);
     case Geste::Toucher: return cherche("toucher", nullptr);
     case Geste::ToucherLong: return cherche("toucher-long", nullptr);
+    case Geste::HautGauche:
+    case Geste::HautDroite:
+    case Geste::BasGauche:
+    case Geste::BasDroite: {
+      static const char* noms[] = {"haut-gauche", "haut-droite", "bas-gauche", "bas-droite"};
+      if (const Regle* r = cherche("glisser", noms[int(g) - int(Geste::HautGauche)])) return r;
+      return trouverRegle(directionProche(g), c, doigts);
+    }
     case Geste::PincerFort: {
       const Regle* r = cherche("pincer-2e-cran", nullptr);
       return r ? r : cherche("pincer", nullptr);
@@ -1715,6 +1744,9 @@ Plan planifier(Geste g, const Contexte& c, size_t doigts) {
   if (a == "agrandir-ou-taille-d-avant") {
     // Glisser vers le haut fait l'aller-retour, comme le double-clic sur une barre de titre.
     if (IsZoomed(c.racine)) return {RESTAURER, "taille d'avant l'agrandissement"};
+    // Retour d'essai : « Agrandir » s'affichait sur les réglages de Doigté, qui ne s'agrandissent plus.
+    // Une fenêtre sans bouton Agrandir (réglages, boîtes de dialogue) n'est pas agrandie.
+    if (!(GetWindowLongW(c.racine, GWL_STYLE) & WS_MAXIMIZEBOX)) return non("cette fenêtre ne s'agrandit pas");
     return {AGRANDIR, "agrandir"};
   }
   if (a == "reduire") return {REDUIRE, "réduire"};
@@ -2889,6 +2921,35 @@ int testerToucher() {
   verifier(gesteAuRelachement(Geste::Aucun, 1, 0.01, 0.01, 120) == Geste::Aucun, "pincement commencé → pas un toucher");
   verifier(gesteAuRelachement(Geste::Haut, 0, 0.2, 0.01, 120) == Geste::Haut, "un glissement reste un glissement");
 
+  printf("Diagonales\n");
+  {
+    std::vector<Regle> rs;
+    std::string e;
+    lireRegles(REGLES_PAR_DEFAUT, rs, e);
+    g_regles = rs;
+    g_reglesChargees = true;
+    verifier(classer(0.3, 0.3, 0.2, -0.2) == Geste::Haut, "sans règle diagonale : un glissement à 45° reste « haut »");
+    lireRegles("{\"regles\":[{\"contexte\":{\"zone\":\"partout\"},\"geste\":{\"doigts\":3,\"mouvement\":\"glisser\",\"direction\":\"haut-droite\"},"
+               "\"action\":{\"type\":\"touches\",\"valeur\":\"Win+Tab\"}}]}", rs, e);
+    for (auto& r : g_regles) rs.push_back(r);
+    g_regles = rs;
+    verifier(classer(0.3, 0.3, 0.2, -0.2) == Geste::HautDroite, "avec une règle diagonale : 45° → en haut à droite");
+    verifier(classer(0.3, 0.3, 0.3, -0.06) == Geste::Droite, "presque horizontal (11°) → à droite, pas en diagonale");
+    verifier(classer(0.3, 0.3, -0.2, 0.25) == Geste::BasGauche, "51° vers le bas à gauche → en bas à gauche");
+    Contexte c;
+    c.zone = "barre de titre";
+    classer(0.3, 0.3, 0.2, -0.2);
+    const Regle* r3 = trouverRegle(Geste::HautDroite, c, 3);
+    verifier(r3 && r3->action == "touches", "3 doigts en haut à droite → la règle diagonale");
+    const Regle* r2 = trouverRegle(Geste::HautDroite, c, 2);
+    verifier(r2 && r2->action == "agrandir-ou-taille-d-avant", "2 doigts, pas de règle diagonale ici → la direction proche (haut)");
+    verifier(std::string(nomGeste(Geste::BasGauche)) == "glisser en bas à gauche", "nommé « glisser en bas à gauche »");
+    std::string err;
+    std::vector<Regle> refus;
+    verifier(lireRegles("{\"regles\":[{\"contexte\":{\"zone\":\"partout\"},\"geste\":{\"doigts\":3,\"mouvement\":\"glisser\",\"direction\":\"haut-droite\"},"
+                        "\"action\":{\"type\":\"reduire\"}}]}", refus, err), "regles.json accepte la direction « haut-droite » " + err);
+  }
+
   printf("Format et garde-fous\n");
   auto lire1 = [](int doigts, const char* mvt, const char* zone, std::string& erreur) {
     std::vector<Regle> rs;
@@ -3507,6 +3568,11 @@ void releverConso();
 Geste classer(double d0, double d, double dx, double dy) {
   double rapport = d / d0, variation = std::fabs(d - d0), deplacement = std::hypot(dx, dy);
   if (deplacement >= SEUIL_GLISSER && deplacement > DOMINANCE * variation) {
+    double ax = std::fabs(dx), ay = std::fabs(dy);
+    if (ax > 0 && ay > 0 && ay / ax >= 0.577 && ay / ax <= 1.732 && diagonalesUtilisees()) {  // entre 30° et 60°
+      g_dernierGlissementX = dx, g_dernierGlissementY = dy;
+      return dy < 0 ? (dx < 0 ? Geste::HautGauche : Geste::HautDroite) : (dx < 0 ? Geste::BasGauche : Geste::BasDroite);
+    }
     if (std::fabs(dx) > std::fabs(dy)) return dx < 0 ? Geste::Gauche : Geste::Droite;
     return dy < 0 ? Geste::Haut : Geste::Bas;  // l'axe Y du pavé descend
   }
@@ -3714,8 +3780,9 @@ void terminer(const char* raison) {
   if (g_s.capture && g_capture) {
     // La fenêtre de réglages attend un geste (« faites le geste sur le pavé ») : Doigté le lui décrit
     // au lieu de l'exécuter, pour qu'un essai sur sa propre barre de titre ne la réduise pas.
-    static const char* mvt[] = {"", "ecarter", "pincer", "pincer-2e-cran", "glisser", "glisser", "glisser", "glisser", "toucher", "toucher-long"};
-    static const char* dir[] = {"", "", "", "", "haut", "bas", "gauche", "droite", "", ""};
+    static const char* mvt[] = {"", "ecarter", "pincer", "pincer-2e-cran", "glisser", "glisser", "glisser", "glisser", "toucher", "toucher-long",
+                                "glisser", "glisser", "glisser", "glisser"};
+    static const char* dir[] = {"", "", "", "", "haut", "bas", "gauche", "droite", "", "", "haut-gauche", "haut-droite", "bas-gauche", "bas-droite"};
     int i = int(g_s.candidat);
     char j[512];
     snprintf(j, sizeof j, "{\"doigts\":%zu,\"mouvement\":\"%s\",\"direction\":\"%s\",\"zone\":\"%s\",\"application\":\"%s\"}",
@@ -4354,18 +4421,19 @@ void ouvrirJournal() {
   // mélanger avec l'ancien en-tête.
   wcscpy_s(chemin, fichierDonnees(L"journal_gestes_v4.csv").c_str());
   bool neuf = GetFileAttributesW(chemin) == INVALID_FILE_ATTRIBUTES;
-  if (_wfopen_s(&g_journal, chemin, L"ab") || !g_journal) return;
+  // Écriture partagée : la fenêtre de réglages lit ces journaux pendant que Doigté tourne (statistiques anonymes).
+  if (!(g_journal = _wfsopen(chemin, L"ab", _SH_DENYNO))) return;
   if (neuf)
     fprintf(g_journal, "\xEF\xBB\xBFhorodatage;doigts;geste;zone;processus;hit_test;ecart_depart;ecart_min;rapport_ecart;"
                        "deplacement;molette_vue;molette_bloquee;duree_ms;trames;analyse_us_moy;action_ms;action\n");
   ecrire("Journal : %s\n", utf8(chemin).c_str());
   wcscpy_s(chemin, fichierDonnees(L"trace_pincements.csv").c_str());
   bool neuve = GetFileAttributesW(chemin) == INVALID_FILE_ATTRIBUTES;
-  if (!_wfopen_s(&g_trace, chemin, L"ab") && g_trace && neuve)
+  if ((g_trace = _wfsopen(chemin, L"ab", _SH_DENYNO)) != nullptr && neuve)
     fprintf(g_trace, "\xEF\xBB\xBFhorodatage;geste;action;ecart_depart;relance;ecarts_toutes_les_20_ms\n");
   wcscpy_s(chemin, fichierDonnees(L"conso_minutes.csv").c_str());
   bool nouvelle = GetFileAttributesW(chemin) == INVALID_FILE_ATTRIBUTES;
-  if (!_wfopen_s(&g_conso, chemin, L"ab") && g_conso && nouvelle)
+  if ((g_conso = _wfsopen(chemin, L"ab", _SH_DENYNO)) != nullptr && nouvelle)
     fprintf(g_conso, "\xEF\xBB\xBFhorodatage;duree_s;gestes;trames;processeur_ms;pourcent_coeur;memoire_travail_mo;memoire_privee_mo\n");
 }
 

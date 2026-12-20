@@ -12,6 +12,16 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 - Si la description du pavé change (pilote mis à jour), Doigté se met en pause et l'explique au lieu de mal lire les doigts.
 - Un écran branché, débranché ou tourné pendant un geste annule ce geste.
 - Programme de test bêta : protocole des cinq tests bloquants (docs/BETA.md) et formulaire « Rapport de test bêta ».
+- Quatre glissements en diagonale : en haut à gauche, en haut à droite, en bas à gauche, en bas à droite (entre 30° et 60°). Reconnus seulement si une règle les utilise, pour ne rien changer aux gestes existants.
+
+### Modifié
+- L'assistant de macros reprend le cadre de l'éditeur de geste : la phrase et le film des étapes à gauche, les six étapes numérotées à droite, des tuiles visuelles.
+- « Agrandir » ne s'affiche plus sur une fenêtre qui ne s'agrandit pas (dont les réglages de Doigté).
+
+### Corrigé
+- Les statistiques anonymes disaient « pas encore de geste » tant que Doigté tournait : ses journaux sont désormais lisibles pendant qu'il écrit.
+- Plus de menu « Retour, Actualiser, Enregistrer sous… » au clic droit dans la fenêtre de réglages.
+- Une bande blanche pouvait apparaître en haut de la fenêtre de réglages quand elle devenait active ou inactive.
 
 ## [0.1.4] - 2026-12-20
 

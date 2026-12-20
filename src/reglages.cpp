@@ -115,7 +115,8 @@ bool versAgent(ULONG_PTR code, const void* donnees = nullptr, DWORD taille = 0) 
 
 bool lireFichier(const std::wstring& chemin, std::string& texte) {
   FILE* f = nullptr;
-  if (_wfopen_s(&f, chemin.c_str(), L"rb") || !f) return false;
+  // Lecture partagée : l'agent écrit ses journaux en même temps (statistiques anonymes, retour d'essai).
+  if (!(f = _wfsopen(chemin.c_str(), L"rb", _SH_DENYNO))) return false;
   char t[8192];
   texte.clear();
   for (size_t n; (n = fread(t, 1, sizeof t, f)) > 0;) texte.append(t, n);
@@ -772,6 +773,8 @@ void demarrerVue() {
                              ComPtr<ICoreWebView2Settings> s;
                              g_vue->get_Settings(&s);
                              s->put_IsStatusBarEnabled(FALSE);
+                             // Retour d'essai : pas de menu « Retour, Actualiser, Enregistrer sous… » de navigateur.
+                             s->put_AreDefaultContextMenusEnabled(FALSE);
                              s->put_AreDevToolsEnabled(wcsstr(GetCommandLineW(), L"--outils") != nullptr);
                              s->put_IsWebMessageEnabled(TRUE);
                              // Retour d'essai : pincer au-dessus des réglages zoomait toute la page.
@@ -907,6 +910,8 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
       }
       return r;
     }
+    case WM_NCACTIVATE:  // retour d'essai : sans légende, Windows redessinait parfois une bande blanche en haut
+      return DefWindowProcW(h, m, w, -1);  // -1 : l'état actif change, mais rien n'est repeint dans le cadre
     case WM_SYSCOMMAND:
       if ((w & 0xFFF0) == SC_MAXIMIZE) return 0;  // ni double-clic, ni Win + Haut
       break;

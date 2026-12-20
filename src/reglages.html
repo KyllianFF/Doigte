@@ -304,6 +304,26 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 #vue-editeur .mvts{grid-template-columns:repeat(3,minmax(0,1fr))}
 #vue-editeur .pied{margin-top:4px}
 @media (prefers-reduced-motion:reduce){.ed-fen,.ed-doigts{transition:none}.ed-doigts.appui b,.ed-badge{animation:none}}
+/* Assistant de macros dans le cadre de l'éditeur (retour d'essai). */
+.mc-film{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;border:1px solid var(--bord-surface);background:var(--surface)}
+.mc-film-titre{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--texte2);font-weight:600;margin:2px 2px 4px}
+.mc-pas{display:grid;grid-template-columns:20px 18px minmax(0,1fr);align-items:center;gap:10px;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--ligne);transition:background-color .25s var(--courbe),border-color .25s var(--courbe)}
+.mc-pas span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-pas .n{font-family:var(--mono);font-size:11.5px;color:var(--texte2);text-align:center}
+.mc-pas svg{color:var(--texte2)}
+.mc-pas.joue{background:var(--accent-doux);border-color:var(--accent)}
+.mc-pas.joue svg{color:var(--accent)}
+.mc-vide{color:var(--texte2);font-size:13px;padding:22px 10px;text-align:center;border:1.5px dashed var(--bord-surface);border-radius:8px}
+.ed-etape.avenir .ed-num{background:var(--surface2);color:var(--texte2);box-shadow:inset 0 0 0 1px var(--ligne)}
+.ed-etape.avenir .ed-tete,.ed-etape.sautee .ed-tete{opacity:.6}
+.ed-tete:disabled{cursor:default}.ed-tete:disabled:hover{background:none}
+.ed-corps .assistant{padding:0;gap:12px}
+.ed-tuiles.deux{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ed-type{flex-direction:row;align-items:flex-start;gap:12px;padding:12px}
+.ed-type svg{color:var(--accent);flex:none;margin-top:1px}
+.ed-type b{font-size:13.5px}.ed-type small{display:block;margin-top:3px}
+#macro-pied{justify-content:flex-start}
+#macro-pied .droite{margin-left:auto;display:flex;gap:8px}
 .pied .gauche{margin-right:auto}
 /* Général : trois groupes à titre fin, chacun sur une surface. */
 .groupe-reglages{display:flex;flex-direction:column;gap:8px}
@@ -621,17 +641,21 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
 
   <!-- Assistant de macros : six écrans -->
   <section class="vue" id="vue-macro" aria-label="Assistant de macro" hidden>
-    <div class="assistant-carte">
-      <div class="accueil-progres">
-        <div class="accueil-points" id="macro-points" aria-hidden="true"></div>
-        <span class="accueil-compte" id="macro-compte"></span>
+    <!-- Retour d'essai : l'assistant reprend le cadre de l'éditeur de geste. À gauche, la phrase et le
+         film des étapes ; à droite, les six étapes numérotées, la courante ouverte, les autres résumées. -->
+    <div class="ed-grille">
+      <div class="ed-scene">
+        <div class="phrase" id="macro-phrase" aria-live="polite"></div>
+        <div class="mc-film" id="macro-film" role="list" aria-label="Ce que fera la macro"></div>
       </div>
-      <div class="assistant" id="macro-contenu">
-        <h2 class="assistant-titre" id="macro-titre"></h2>
-        <p class="sous" id="macro-sous"></p>
-        <div id="macro-corps" style="display:flex;flex-direction:column;gap:14px"></div>
+      <div class="ed-etapes">
+        <div id="macro-etapes" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="assistant" id="macro-contenu" hidden>
+          <p class="sous" id="macro-sous"></p>
+          <div id="macro-corps" style="display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+        <div class="pied" id="macro-pied"></div>
       </div>
-      <div class="assistant-pied" id="macro-pied"></div>
     </div>
   </section>
   <!-- Général : trois groupes -->
@@ -748,7 +772,8 @@ function icGeste(doigts, mvt, petite) {  // les glissements : points des doigts 
     return s;
   }
   if (!mvt || !mvt.startsWith("glisser-")) return ic({ pincer: "geste-pincer", ecarter: "geste-ecarter", "pincer-2e-cran": "geste-double-pincement" }[mvt] || "rien", petite);
-  const s = svgVide(petite), angle = { "glisser-haut": 0, "glisser-droite": 90, "glisser-bas": 180, "glisser-gauche": 270 }[mvt] || 0;
+  const s = svgVide(petite), angle = { "glisser-haut": 0, "glisser-haut-droite": 45, "glisser-droite": 90, "glisser-bas-droite": 135, "glisser-bas": 180,
+    "glisser-bas-gauche": 225, "glisser-gauche": 270, "glisser-haut-gauche": 315 }[mvt] || 0;
   const n = Math.max(1, Math.min(5, doigts)), pas = n > 3 ? 3.6 : 4.4;
   let d = "";
   for (let i = 0; i < n; i++) d += `<circle cx="${12 + (i - (n - 1) / 2) * pas}" cy="19" r="1.35" fill="currentColor" stroke="none"/>`;
@@ -772,7 +797,12 @@ const ZONES = [
   { id: "application", nom: "Dans les applications", aide: "3 doigts et plus", ic: "zone-application", fichier: "application" },
   { id: "partout", nom: "Partout", aide: "3 doigts et plus", ic: "zone-partout", fichier: "partout" }];
 const ZONE = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+// Les glissements, en vecteurs unitaires (y vers le bas). Diagonales : retour d'essai.
+const D = Math.SQRT1_2;
+const VECT_GLISSER = { "glisser-haut": [0, -1], "glisser-bas": [0, 1], "glisser-gauche": [-1, 0], "glisser-droite": [1, 0],
+  "glisser-haut-gauche": [-D, -D], "glisser-haut-droite": [D, -D], "glisser-bas-gauche": [-D, D], "glisser-bas-droite": [D, D] };
 const MVTS = [["glisser-haut", "Haut"], ["glisser-bas", "Bas"], ["glisser-gauche", "Gauche"], ["glisser-droite", "Droite"],
+  ["glisser-haut-gauche", "Haut gauche"], ["glisser-haut-droite", "Haut droite"], ["glisser-bas-gauche", "Bas gauche"], ["glisser-bas-droite", "Bas droite"],
   ["pincer", "Pincer"], ["ecarter", "Écarter"], ["pincer-2e-cran", "Double pincement"], ["toucher", "Toucher"], ["toucher-long", "Toucher long"]];
 const ACTIONS = [
   { id: "agrandir-ou-taille-d-avant", nom: "Agrandir / Restaurer", ic: "agrandir", groupe: "Fenêtre" },
@@ -807,7 +837,8 @@ function lire(r) {  // une règle du fichier, lue comme le fait regles.h
 }
 const cle = (l) => [l.zone, l.app, l.doigts, l.mvt].join("|");
 function texteGeste(l) {
-  const d = { "glisser-haut": "vers le haut", "glisser-bas": "vers le bas", "glisser-gauche": "vers la gauche", "glisser-droite": "vers la droite" }[l.mvt];
+  const d = { "glisser-haut": "vers le haut", "glisser-bas": "vers le bas", "glisser-gauche": "vers la gauche", "glisser-droite": "vers la droite",
+    "glisser-haut-gauche": "en haut à gauche", "glisser-haut-droite": "en haut à droite", "glisser-bas-gauche": "en bas à gauche", "glisser-bas-droite": "en bas à droite" }[l.mvt];
   if (d) return l.doigts + " doigts " + d;
   const base = { pincer: "Pincer", ecarter: "Écarter", "pincer-2e-cran": "Double pincement", toucher: "Toucher", "toucher-long": "Toucher long" }[l.mvt] || l.mvt;
   return l.doigts > 2 ? base + " à " + l.doigts + " doigts" : base;
@@ -1207,7 +1238,7 @@ function dessinerPave(e, cible = "pave") {  // schéma filaire : grille, points 
   const cx = 120, cy = 75;
   const tete = (x, y, nx, ny) => `<path class="tete" d="M${x - nx * 8 - ny * 6} ${y - ny * 8 + nx * 6}L${x} ${y}L${x - nx * 8 + ny * 6} ${y - ny * 8 - nx * 6}"/>`;
   if (e.mvt.startsWith("glisser-")) {
-    const v = { "glisser-haut": [0, -1], "glisser-bas": [0, 1], "glisser-gauche": [-1, 0], "glisser-droite": [1, 0] }[e.mvt];
+    const v = VECT_GLISSER[e.mvt];
     const perp = [-v[1], v[0]];
     for (let i = 0; i < e.doigts; i++) { const o = (i - (e.doigts - 1) / 2) * 22; h += `<circle class="doigt" cx="${cx + perp[0] * o - v[0] * 26}" cy="${cy + perp[1] * o - v[1] * 26}" r="8"/>`; }
     const x2 = cx + v[0] * (v[0] ? 70 : 46), y2 = cy + v[1] * (v[1] ? 46 : 0);
@@ -1300,7 +1331,7 @@ function rejouerApercu() {
   const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const apres = (ms, f) => apercuMinuteurs.push(setTimeout(f, reduit ? 0 : ms));
   apres(450, () => {
-    const v = { "glisser-haut": [0, -13], "glisser-bas": [0, 13], "glisser-gauche": [-15, 0], "glisser-droite": [15, 0] }[e.mvt];
+    const u = VECT_GLISSER[e.mvt], v = u && [u[0] * 15, u[1] * 13];
     if (v) { d.style.left = pos[0] + v[0] + "%"; d.style.top = pos[1] + v[1] + "%"; }
     else if (e.mvt === "ecarter") d.style.gap = "22px";
     else if (e.mvt.startsWith("pincer")) d.style.gap = "2px";
@@ -1595,7 +1626,7 @@ function dessinerPaveAccueil(mvt, reussi) {
   if (mvt === "repos") {
     h += `<g class="flotte"><circle class="doigt" cx="${cx - 14}" cy="${cy}" r="8"/><circle class="doigt" cx="${cx + 14}" cy="${cy}" r="8"/></g>`;
   } else if (mvt.startsWith("glisser-")) {
-    const v = { "glisser-haut": [0, -1], "glisser-bas": [0, 1], "glisser-gauche": [-1, 0], "glisser-droite": [1, 0] }[mvt];
+    const v = VECT_GLISSER[mvt];
     const lg = v[0] ? 84 : 60, perp = [-v[1], v[0]];
     for (const o of [-11, 11]) {
       const x = cx + perp[0] * o - v[0] * lg / 2, y = cy + perp[1] * o - v[1] * lg / 2;
@@ -1784,18 +1815,67 @@ function allerEcranMacro(n) {
 }
 function choisirTypeMacro(id) { const m = macro; if (m.type !== id) m.saisie = ""; m.type = id; afficherMacro(); }
 
+// Les six étapes en cartes numérotées, comme l'éditeur : faites (résumées, cliquables pour y revenir), en cours
+// (ouverte, avec le contenu), à venir (grisées). « Montrez-le moi » est sautée pour une seule étape.
+function dessinerEtapesMacro(m) {
+  const sautee = (k) => k === 2 && m.type && m.type !== "suite";
+  const resume = [
+    () => (TYPES_MACRO.find((t) => t.id === m.type) || { nom: "À choisir" }).nom,
+    () => sautee(2) ? "Pas besoin : une seule étape" : m.etapes.length ? "Enregistré" : "À faire",
+    () => m.etapes.length ? m.etapes.length + (m.etapes.length > 1 ? " étapes" : " étape") : "Aucune étape",
+    () => texteGeste({ doigts: m.doigts, mvt: m.mvt }),
+    () => m.ou === "application" ? (m.app ? nomAppli(m.app) : "Une application") : (ZONES_MACRO.find((z) => z[0] === m.ou) || ["", m.ou])[1],
+    () => m.nom || nomPropose(m)];
+  $("macro-etapes").replaceChildren(...ECRANS_MACRO.map((titre, i) => {
+    const k = i + 1, cours = k === m.ecran, fait = k < m.ecran;
+    const tete = el("button", { type: "button", class: "ed-tete", "aria-expanded": String(cours), disabled: !fait && !cours,
+      onclick: () => { if (fait && !sautee(k)) allerEcranMacro(k); } },
+      el("span", { class: "ed-num", texte: String(k) }), el("span", { class: "ed-titres" }, el("b", { texte: titre }), el("span", { texte: cours ? "" : resume[i]() })));
+    const carte = el("div", { class: "ed-etape" + (cours ? " ouverte" : "") + (!fait && !cours ? " avenir" : "") + (sautee(k) ? " sautee" : "") }, tete);
+    if (cours) { const c = el("div", { class: "ed-corps" }); c.append($("macro-contenu"), $("macro-pied")); carte.append(c); }  // les boutons dans la carte ouverte
+    return carte;
+  }));
+  $("macro-contenu").hidden = false;
+  // La phrase : où, quel geste, quoi ; chaque morceau ramène à son étape une fois faite.
+  const ou = m.ou === "application" ? (m.app ? nomAppli(m.app) : "une application") : (ZONES_MACRO.find((z) => z[0] === m.ou) || ["", m.ou])[1].replace(/^Sur (la |le )?/, "").toLowerCase();
+  const enCours = m.etapes.length ? m.etapes : m.type && m.type !== "suite" && m.saisie.trim() ? [{ faire: m.type === "ouvrir" ? "lancer" : "touches", valeur: m.saisie.trim() }] : [];
+  const quoi = enCours.length > 1 ? "jouer les " + enCours.length + " étapes" : enCours.length ? phraseEtape(enCours[0]).replace(/^./, (c) => c.toLowerCase()) : "…";
+  const jeton = (texte, k) => el("button", { type: "button", class: "jeton", texte, disabled: k >= m.ecran, onclick: () => allerEcranMacro(k) });
+  $("macro-phrase").replaceChildren(el("span", { class: "mot", texte: m.ou === "application" ? "Dans" : "Sur" }), jeton(ou, 5),
+    el("span", { class: "mot", texte: "quand je fais" }), jeton(texteGeste({ doigts: m.doigts, mvt: m.mvt }).toLowerCase(), 4), el("span", { class: "mot", texte: "alors" }), jeton(quoi, 3));
+}
+// Le film : les étapes de la macro, qui s'allument l'une après l'autre comme si elle se jouait.
+let filmMinuteur = null;
+function dessinerFilmMacro(m) {
+  const pas = m.etapes.length ? m.etapes : m.type && m.type !== "suite" && m.saisie.trim() ? [{ faire: m.type === "ouvrir" ? "lancer" : "touches", valeur: m.saisie.trim() }] : [];
+  const f = $("macro-film");
+  f.replaceChildren(el("div", { class: "mc-film-titre", texte: "Ce que fera la macro" }), ...(pas.length
+    ? pas.map((s, k) => el("div", { class: "mc-pas", role: "listitem" }, el("span", { class: "n", texte: String(k + 1) }), ic((FAIRE[s.faire] || { ic: "rien" }).ic, true), el("span", { texte: phraseEtape(s) })))
+    : [el("div", { class: "mc-vide", texte: m.type === "suite" ? "Les étapes enregistrées apparaîtront ici." : "Choisissez quoi faire : l'étape apparaîtra ici." })]));
+  clearInterval(filmMinuteur);
+  const rangs = f.querySelectorAll(".mc-pas");
+  if (!rangs.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let n = 0;
+  const jouer = () => {
+    if ($("vue-macro").hidden) { clearInterval(filmMinuteur); return; }
+    rangs.forEach((r, k) => r.classList.toggle("joue", k === n % (rangs.length + 1)));  // un temps de pause en fin de boucle
+    n++;
+  };
+  jouer();
+  filmMinuteur = setInterval(jouer, 750);
+}
+
 function afficherMacro() {
   const m = macro; if (!m) return;
   $("barre-titre").textContent = m.origine ? "Modifier la macro" : "Nouvelle macro";
-  $("macro-points").replaceChildren(...ECRANS_MACRO.map((_, k) => el("i", { class: k < m.ecran - 1 ? "fait" : k === m.ecran - 1 ? "cours" : false })));
-  $("macro-compte").textContent = "Étape " + m.ecran + " sur 6";
-  $("macro-titre").textContent = ECRANS_MACRO[m.ecran - 1];
+  dessinerEtapesMacro(m);
+  dessinerFilmMacro(m);
   const sous = $("macro-sous"), corps = [], pied = [];
   const bouton = (texte, classe, f, desactive) => el("button", { type: "button", class: "btn " + (classe || ""), texte, onclick: f, disabled: !!desactive });
   if (m.ecran === 1) {
     sous.textContent = "Un geste du pavé pourra le faire à votre place.";
-    corps.push(el("div", { class: "tuiles", role: "group", "aria-label": "Type de macro" }, ...TYPES_MACRO.map((t) =>
-      el("button", { type: "button", class: "tuile", "aria-pressed": String(m.type === t.id), onclick: () => choisirTypeMacro(t.id) },
+    corps.push(el("div", { class: "ed-tuiles deux", role: "group", "aria-label": "Type de macro" }, ...TYPES_MACRO.map((t) =>
+      el("button", { type: "button", class: "ed-tuile ed-type", "aria-pressed": String(m.type === t.id), onclick: () => choisirTypeMacro(t.id) },
         ic(t.ic), el("span", {}, el("b", { texte: t.nom }), el("small", { texte: t.aide }))))));
     if (m.type === "ouvrir") {
       const champ = el("input", { type: "text", class: "mono", list: "apps-ouvertes", placeholder: "outlook.exe, un document ou https://…", value: m.saisie, "aria-label": "Programme, document ou adresse" });
@@ -1850,8 +1930,8 @@ function afficherMacro() {
     }
   } else if (m.ecran === 5) {
     sous.textContent = "Où ce geste lance-t-il la macro ?";
-    corps.push(el("div", { role: "group", "aria-label": "Où", style: "display:flex;flex-direction:column;gap:2px;max-width:520px" }, ...ZONES_MACRO.map(([id, nom, icz]) =>
-      option(m.ou === id, [ic(icz), el("span", { texte: nom })], () => { m.ou = id; afficherMacro(); }))));
+    corps.push(el("div", { class: "ed-tuiles", role: "group", "aria-label": "Où" }, ...ZONES_MACRO.map(([id, nom]) =>
+      el("button", { type: "button", class: "ed-tuile", "aria-pressed": String(m.ou === id), onclick: () => { m.ou = id; afficherMacro(); } }, miniZone(id), el("b", { texte: nom })))));
     if (m.ou === "application") {
       const s = el("select", { "aria-label": "Application" }, el("option", { value: "", texte: "Choisissez une application…" }),
         ...[...new Set([...apps, m.app].filter(Boolean))].sort().map((a) => el("option", { value: a, texte: nomAppli(a) + "  ·  " + a })));
@@ -1891,7 +1971,7 @@ function afficherMacro() {
   }
   requestAnimationFrame(majZoneCapture);
 }
-function majPiedMacro() { const b = $("b-macro-suivant"); if (b && macro) b.disabled = !ecranSuivantValide(macro); }
+function majPiedMacro() { const b = $("b-macro-suivant"); if (b && macro) { b.disabled = !ecranSuivantValide(macro); dessinerFilmMacro(macro); } }
 function svgPaveMacro() {  // le schéma du geste choisi (même dessin que l'éditeur)
   const s = document.createElementNS(NS, "svg"); s.id = "pave-macro"; s.setAttribute("viewBox", "0 0 240 150"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "Schéma du geste");
   requestAnimationFrame(() => { if ($("pave-macro")) dessinerPave({ doigts: macro.doigts, mvt: macro.mvt }, "pave-macro"); });
