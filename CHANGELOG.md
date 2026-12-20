@@ -4,6 +4,15 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+## [0.1.5] - 2026-12-20
+
+### Ajouté
+- Une question en attente (« Enregistrer les modifications ? ») est ramenée devant quand on pince ou double-pince : rien n'est fermé ni forcé tant qu'elle attend.
+- Veille et reprise suivies : le geste en cours est annulé à la mise en veille, l'abonnement au pavé est refait et mesuré à la reprise.
+- Si la description du pavé change (pilote mis à jour), Doigté se met en pause et l'explique au lieu de mal lire les doigts.
+- Un écran branché, débranché ou tourné pendant un geste annule ce geste.
+- Programme de test bêta : protocole des cinq tests bloquants (docs/BETA.md) et formulaire « Rapport de test bêta ».
+
 ## [0.1.4] - 2026-12-20
 
 ### Modifié
@@ -43,7 +52,8 @@ Première version publique.
 - Mode administrateur, pour agir sur les fenêtres lancées en administrateur.
 - Installeur unique, avec désinstallation, et mises à jour vérifiées par signature.
 
-[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.4...HEAD
+[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.5
 [0.1.4]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.4
 [0.1.3]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.3
 [0.1.2]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.2

@@ -307,6 +307,10 @@ double largeurPhysiqueMm(const HIDP_VALUE_CAPS& v) {
   return 0;
 }
 
+// Test bloquant n° 2 (défini plus bas, avec la veille et les écrans).
+bool noterSignaturePave(const std::string& cle, const std::string& signature, std::string* avant);
+extern std::map<std::string, std::string> g_signaturesEnAttente;
+extern std::string g_changementPave;
 Pave* pave(HANDLE h) {
   if (auto it = g_paves.find(h); it != g_paves.end()) return it->second.ok ? &it->second : nullptr;
   Pave& p = g_paves[h];
@@ -372,6 +376,21 @@ Pave* pave(HANDLE h) {
   else
     ecrire("    largeur physique non déclarée · 2e cran de fermeture : serrer, pause, serrer encore d'au moins %.3f\n",
            g_relanceForcer);
+  // Test bloquant n° 2 : la description de ce modèle de pavé a-t-elle changé depuis la dernière fois (pilote mis à
+  // jour) ? Alors pause et explication, plutôt que des contacts mal lus.
+  char cle[32], sig[200];
+  snprintf(cle, sizeof cle, "%04lX_%04lX", info.hid.dwVendorId, info.hid.dwProductId);
+  snprintf(sig, sizeof sig, "%zu doigts · X %ld à %ld · Y %ld à %ld · %.0f mm · compte des contacts %s", p.doigts.size(),
+           p.xMin, p.xMax, p.yMin, p.yMax, p.largeurMm, p.aNbContacts ? "oui" : "non");
+  std::string avant;
+  if (AGENT && noterSignaturePave(cle, sig, &avant)) {
+    g_signaturesEnAttente[cle] = sig;
+    g_changementPave = "La description du pavé tactile a changé (pilote mis à jour ?) : Doigté s'est mis en pause pour ne pas "
+                       "mal lire vos doigts. Reprenez avec Ctrl + Alt + Échap ou le menu de l'icône ; si un geste est ensuite "
+                       "mal reconnu, signalez-le.";
+    ecrire("  ! Pavé %s : description changée.\n    avant : %s\n    après : %s\n    Doigté se met en pause ; la reprise "
+           "retiendra la nouvelle description.\n", cle, avant.c_str(), sig);
+  }
   return &p;
 }
 
@@ -1209,7 +1228,8 @@ const Regle* trouverRegle(Geste g, const Contexte& c, size_t doigts) {
 // montre l'action pendant le geste. La règle vient de regles.json ; l'état de la fenêtre précise
 // l'action (agrandie ou non, déjà sur un côté, application connue pour F11…).
 enum Action { RIEN, AGRANDIR, F11, SORTIR_F11, FERMER, FORCER, REDUIRE, RESTAURER, RETABLIR, GAUCHE, DROITE, OUVRIR,
-              TOUCHES, LANCER, MACRO, HAUT_GAUCHE, HAUT_DROITE, BAS_GAUCHE, BAS_DROITE, CENTRER, RETRECIR };
+              TOUCHES, LANCER, MACRO, HAUT_GAUCHE, HAUT_DROITE, BAS_GAUCHE, BAS_DROITE, CENTRER, RETRECIR,
+              RAMENER };  // test bloquant n° 5 : ramener la question en attente (« Enregistrer ? ») au lieu de fermer ou forcer
 // Les positions de ancrer() des actions de fenêtre (quarts d'écran, centre, colonne de lecture).
 int codeAncrage(Action a) {
   return a == HAUT_GAUCHE ? 2 : a == HAUT_DROITE ? 3 : a == BAS_GAUCHE ? 4 : a == BAS_DROITE ? 5 : a == CENTRER ? 6 : 7;
@@ -1730,6 +1750,13 @@ Plan planifier(Geste g, const Contexte& c, size_t doigts) {
     qui = " « " + c.element.substr(0, c.element.find(" - ")) + " »";
     if (c.fenetresBouton.size() > 1) qui += " (" + std::to_string(c.fenetresBouton.size()) + " fenêtres)";
   }
+  // Test bloquant n° 5 : une fenêtre qui attend une réponse (« Enregistrer les modifications ? ») est désactivée par
+  // sa boîte de dialogue. Fermer ou forcer ramène alors cette question devant, et ne ferme ni ne force rien.
+  if ((a == "fermer" || a == "forcer-fermeture") && c.racine && !IsWindowEnabled(c.racine)) {
+    HWND q = GetLastActivePopup(c.racine);
+    if (q && q != c.racine && IsWindowVisible(q))
+      return {RAMENER, "ramener la question en attente" + qui + " (une boîte de dialogue attend : rien n'est fermé ni forcé)"};
+  }
   if (a == "fermer") return {FERMER, "fermer" + qui + " normalement (SC_CLOSE)"};
   if (a == "forcer-fermeture") {
     if (!c.refusForcer.empty())
@@ -1777,6 +1804,11 @@ std::string executer(Geste g, Contexte& c, size_t doigts) {
     }
     case GAUCHE: ok = moitie(c.racine, true); break;
     case DROITE: ok = moitie(c.racine, false); break;
+    case RAMENER: {  // la boîte de dialogue en attente, devant
+      HWND q = GetLastActivePopup(c.racine);
+      ok = q && ramenerAuPremierPlan(q);
+      break;
+    }
     case HAUT_GAUCHE:
     case HAUT_DROITE:
     case BAS_GAUCHE:
@@ -1913,6 +1945,7 @@ Visuel visuelDe(Action a) {
     case BAS_DROITE: return {Icone::BasDroite, Teinte::Action};
     case CENTRER: return {Icone::Centre, Teinte::Action};
     case RETRECIR: return {Icone::Retrecir, Teinte::Action};
+    case RAMENER: return {Icone::Avant, Teinte::Action};
     case OUVRIR: return {Icone::Ouvrir, Teinte::Action};
     case LANCER: return {Icone::Ouvrir, Teinte::Action};
     case TOUCHES: return {Icone::Touches, Teinte::Action};
@@ -2155,6 +2188,7 @@ LookBulle lookBulle(const Plan& p) {
     case BAS_DROITE: return {"ancrer-bas-droite", "En bas à droite", 0};
     case CENTRER: return {"centrer", "Centrer", 0};
     case RETRECIR: return {"retrecir", "Rétrécir", 0};
+    case RAMENER: return {"alerte", "Question en attente", 3};
     case F11: return {"plein-ecran", "Plein écran", 0};
     case SORTIR_F11: return {"sortir-plein-ecran", "Fenêtré", 0};
     case FERMER: return {"fermer", "Fermer", 0};
@@ -3969,8 +4003,164 @@ void surRapportHid(const RAWINPUT* ri) {
 }
 
 // --- Fenêtre de messages ------------------------------------------------------
+// ---- Tests bloquants de la Bêta ---------------------
+// Test 1 : veille moderne, veille prolongée, écran éteint. La fenêtre de Doigté ne reçoit pas les annonces générales
+// (elle est « message-only ») : on s'abonne aux notifications de veille et à l'état de l'écran. À l'entrée, le geste
+// en cours est annulé et les trames en cours oubliées ; à la sortie, l'abonnement au pavé est refait et mesuré, puis
+// le premier contact est daté (« réabonné au pavé en moins de 2 s »).
+bool g_enVeille = false, g_attentePremierContact = false;
+double g_tReprise = 0;
+int g_reprises = 0;
+const GUID ETAT_ECRAN = {0x6FE69556, 0x704A, 0x47A0, {0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47}};  // GUID_CONSOLE_DISPLAY_STATE
+bool abonnerPave() {
+  RAWINPUTDEVICE rid{PAGE_NUMERISEUR, U_PAVE, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, g_hwnd};
+  return g_hwnd && RegisterRawInputDevices(&rid, 1, sizeof rid);
+}
+void surVeille(bool entree, const char* raison) {
+  if (entree) {
+    if (g_enVeille) return;
+    g_enVeille = true;
+    if (g_s.actif) terminer(raison);
+    g_assemblages.clear();  // une trame coupée par la veille ne doit pas se recoller à la suivante
+    ecrire("%s · %s : geste en cours annulé, trames en cours oubliées.\n", horodatage().c_str(), raison);
+    return;
+  }
+  if (!g_enVeille) return;
+  g_enVeille = false;
+  double t0 = maintenantMs();
+  bool ok = abonnerPave();
+  g_reprises++;
+  g_tReprise = maintenantMs();
+  g_attentePremierContact = true;
+  ecrire("%s · %s : réabonné au pavé en %.1f ms%s (reprise n° %d).\n", horodatage().c_str(), raison, g_tReprise - t0,
+         ok ? "" : " — ÉCHEC de l'abonnement", g_reprises);
+}
+
+// Test 2 : mise à jour du pilote du pavé. Si la description d'un pavé déjà connu change (nombre de doigts, plages
+// X et Y, largeur, compte des contacts), Doigté se met en pause et l'explique, au lieu de mal lire les contacts. On
+// reprend comme d'habitude (Ctrl + Alt + Échap ou le menu) : la nouvelle description est alors retenue.
+std::map<std::string, std::string> g_signaturesEnAttente;  // nom de valeur → nouvelle description, à retenir à la reprise
+std::string g_changementPave;                              // l'explication, tant que la pause n'est pas appliquée
+// Rend vrai si cette description diffère de celle retenue pour ce modèle (la première fois, elle est retenue).
+bool noterSignaturePave(const std::string& cle, const std::string& signature, std::string* avant = nullptr) {
+  std::wstring nom = maj::large("Pave_" + cle);
+  wchar_t v[512];
+  DWORD t = sizeof v;
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Doigte", nom.c_str(), RRF_RT_REG_SZ, nullptr, v, &t) != ERROR_SUCCESS) {
+    std::wstring s = maj::large(signature);
+    RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", nom.c_str(), REG_SZ, s.c_str(), DWORD((s.size() + 1) * sizeof(wchar_t)));
+    return false;
+  }
+  std::string connue = maj::etroit(v);
+  if (avant) *avant = connue;
+  return connue != signature;
+}
+void retenirSignaturesPave() {
+  for (auto& [cle, s] : g_signaturesEnAttente) {
+    std::wstring nom = maj::large("Pave_" + cle), w = maj::large(s);
+    RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", nom.c_str(), REG_SZ, w.c_str(), DWORD((w.size() + 1) * sizeof(wchar_t)));
+  }
+  if (!g_signaturesEnAttente.empty()) ecrire("Pavé : nouvelle description retenue, Doigté reprend.\n");
+  g_signaturesEnAttente.clear();
+}
+extern HWND g_hwndBarre;  // la fenêtre de l'icône, plus bas
+void mettreEnPause(bool pause, UINT dureeMs, bool jusquAuRedemarrage);  // plus bas
+void appliquerChangementPave() {
+  if (g_changementPave.empty() || !g_hwndBarre) return;  // au lancement, attendu jusqu'à ce que l'icône existe
+  std::string texte = g_changementPave;
+  g_changementPave.clear();
+  mettreEnPause(true, 0, false);
+  annoncerEtat(texte, "Pavé changé : Doigté en pause", "alerte", 3, true);
+}
+
+// Test 4 : un écran branché, débranché ou tourné pendant un geste. La place visée a pu disparaître : on annule.
+void surChangementEcran() {
+  if (g_s.actif) terminer("écran changé pendant le geste");
+  ecrire("%s · écrans changés (branchement, rotation ou échelle).\n", horodatage().c_str());
+}
+
+// --test-bloquants : ce que Doigté fait lui-même pour les tests bloquants de la Bêta (veille, pavé changé, question
+// en attente). Le reste (pilotes, écrans, applications) se vérifie sur les PC d'essai : voir docs/BETA.md.
+int testerBloquants() {
+  g_opt.agir = true;
+  int echecs = 0;
+  auto verifier = [&](const std::string& quoi, bool ok) {
+    printf("  %s %s\n", ok ? "ok  " : "ÉCHEC", quoi.c_str());
+    if (!ok) echecs++;
+  };
+  WNDCLASSW wc{};
+  wc.lpfnWndProc = DefWindowProcW;
+  wc.hInstance = GetModuleHandleW(nullptr);
+  wc.lpszClassName = L"DoigteTestBloquants";
+  RegisterClassW(&wc);
+
+  printf("Test 1 · veille et reprise\n");
+  g_hwnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+  surVeille(true, "essai de veille");
+  surVeille(true, "essai de veille");  // l'écran éteint après la veille : une seule entrée
+  verifier("entrée en veille notée une fois", g_enVeille && g_reprises == 0);
+  surVeille(false, "essai de reprise");
+  verifier("reprise : réabonné, premier contact attendu", !g_enVeille && g_reprises == 1 && g_attentePremierContact);
+  surVeille(false, "essai de reprise");
+  verifier("une reprise sans veille ne compte pas", g_reprises == 1);
+
+  printf("Test 2 · description du pavé changée\n");
+  const wchar_t* NOM_ESSAI = L"Pave_ESSAI_0000";
+  RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", NOM_ESSAI);
+  std::string avant;
+  verifier("première fois : retenue sans pause", !noterSignaturePave("ESSAI_0000", "5 doigts · X 0 à 1000"));
+  verifier("même description : rien", !noterSignaturePave("ESSAI_0000", "5 doigts · X 0 à 1000"));
+  bool change = noterSignaturePave("ESSAI_0000", "4 doigts · X 0 à 2000", &avant);
+  verifier("description différente : changement vu (avant : " + avant + ")", change && avant == "5 doigts · X 0 à 1000");
+  g_signaturesEnAttente["ESSAI_0000"] = "4 doigts · X 0 à 2000";
+  retenirSignaturesPave();
+  verifier("la reprise retient la nouvelle description", !noterSignaturePave("ESSAI_0000", "4 doigts · X 0 à 2000"));
+  RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Doigte", NOM_ESSAI);
+
+  printf("Test 5 · une question en attente est ramenée, jamais forcée\n");
+  std::vector<Regle> rs;
+  std::string e;
+  lireRegles(REGLES_PAR_DEFAUT, rs, e);
+  g_regles = rs;
+  g_reglesChargees = true;
+  HWND principale = CreateWindowExW(0, wc.lpszClassName, L"Doigté · document non enregistré", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                    200, 160, 640, 420, nullptr, nullptr, wc.hInstance, nullptr);
+  HWND question = CreateWindowExW(0, wc.lpszClassName, L"Enregistrer les modifications ?", WS_POPUP | WS_CAPTION | WS_VISIBLE,
+                                  320, 260, 360, 160, principale, nullptr, wc.hInstance, nullptr);
+  EnableWindow(principale, FALSE);
+  Contexte c;
+  c.racine = principale;
+  c.zone = "barre de titre";
+  c.exe = "doigteproto.exe";
+  c.pid = GetCurrentProcessId();
+  Plan p = planifier(Geste::Pincer, c, 2);
+  verifier("pincer → " + p.quoi, p.a == RAMENER);
+  p = planifier(Geste::PincerFort, c, 2);
+  verifier("double pincement → " + p.quoi + " (le processus n'est pas terminé)", p.a == RAMENER);
+  executer(Geste::Pincer, c, 2);
+  verifier("la fenêtre principale n'a pas été fermée", IsWindow(principale) != FALSE);
+  EnableWindow(principale, TRUE);
+  DestroyWindow(question);
+  verifier("sans question en attente : fermer normalement", planifier(Geste::Pincer, c, 2).a == FERMER);
+  DestroyWindow(principale);
+  printf("Test des tests bloquants : %s\n", echecs ? "ÉCHEC" : "RÉUSSI");
+  return echecs ? 1 : 0;
+}
+
 LRESULT CALLBACK procedure(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
+    case WM_POWERBROADCAST:  // test bloquant n° 1 : veille, reprise, écran éteint ou rallumé
+      if (w == PBT_APMSUSPEND) surVeille(true, "mise en veille");
+      else if (w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) surVeille(false, "sortie de veille");
+      else if (w == PBT_POWERSETTINGCHANGE) {
+        auto* ps = reinterpret_cast<POWERBROADCAST_SETTING*>(l);
+        if (ps && IsEqualGUID(ps->PowerSetting, ETAT_ECRAN) && ps->DataLength == sizeof(DWORD)) {
+          DWORD v = *reinterpret_cast<const DWORD*>(ps->Data);  // 0 éteint, 1 allumé, 2 atténué
+          if (v == 0) surVeille(true, "écran éteint");
+          else if (v == 1) surVeille(false, "écran rallumé");
+        }
+      }
+      return TRUE;
     case MSG_MACRO_AFFICHER: {  // étape « afficher » d'une macro : la bulle, sur ce fil
       std::unique_ptr<std::string> s(reinterpret_cast<std::string*>(l));
       montrerLook(LookBulle{"coche", *s, 0}, true, 2200);
@@ -3989,6 +4179,10 @@ LRESULT CALLBACK procedure(HWND h, UINT m, WPARAM w, LPARAM l) {
       envoyerEnregistrement(false);
       return 0;
     case WM_INPUT: {
+      if (g_attentePremierContact) {  // test bloquant n° 1 : combien de temps après la reprise
+        g_attentePremierContact = false;
+        ecrire("Reprise : premier contact reçu %.1f s après la sortie de veille.\n", (maintenantMs() - g_tReprise) / 1000);
+      }
       double t0 = maintenantMs(), imbrique0 = g_msImbrique;
       g_unDoigt = false;
       // Un seul appel dans le cas courant : le tampon garde la taille du plus grand rapport vu.
@@ -4018,6 +4212,7 @@ LRESULT CALLBACK procedure(HWND h, UINT m, WPARAM w, LPARAM l) {
       HANDLE d = reinterpret_cast<HANDLE>(l);
       if (w == GIDC_ARRIVAL) {
         pave(d);
+        appliquerChangementPave();  // un pilote mis à jour : description différente
       } else {
         g_paves.erase(d);
         g_assemblages.erase(d);
@@ -4305,6 +4500,7 @@ bool pauseJusquAuRedemarrage() {  // une pause de ce genre court-elle depuis ce 
 void mettreEnPause(bool pause, UINT dureeMs, bool jusquAuRedemarrage = false) {
   g_pause = pause;
   if (g_hwndBarre) KillTimer(g_hwndBarre, MINUTEUR_PAUSE);
+  if (!pause) retenirSignaturesPave();  // la reprise vaut accord pour la nouvelle description du pavé
   if (pause) {
     annulerGesteEnCours();
     if (dureeMs && g_hwndBarre) SetTimer(g_hwndBarre, MINUTEUR_PAUSE, dureeMs, nullptr);
@@ -4425,6 +4621,7 @@ void afficherMenu(HWND h) {
 }
 
 LRESULT CALLBACK procBarre(HWND h, UINT m, WPARAM w, LPARAM l) {
+  if (m == WM_DISPLAYCHANGE) surChangementEcran();  // test bloquant n° 4 (cette fenêtre-ci reçoit l'annonce)
   if (g_msgBarreRecreee && m == g_msgBarreRecreee) {  // l'Explorateur a redémarré : l'icône est à remettre
     Shell_NotifyIconW(NIM_ADD, &g_nid);
     Shell_NotifyIconW(NIM_SETVERSION, &g_nid);
@@ -5168,6 +5365,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--test-macro")) return testerMacro();
     else if (!strcmp(argv[i], "--test-toucher")) return testerToucher();
     else if (!strcmp(argv[i], "--test-ancrages")) return testerAncrages();
+    else if (!strcmp(argv[i], "--test-bloquants")) return testerBloquants();
     else if (!strcmp(argv[i], "--verifier-signature") && i + 3 < argc) return verifierSignatureFichier(argv[i + 1], argv[i + 2], argv[i + 3]);
     else if (!strcmp(argv[i], "--test-avis")) return testerAvis();
     else if (!strcmp(argv[i], "--test-barre")) return testerBarre();
@@ -5330,6 +5528,10 @@ int main(int argc, char** argv) {
     arreterEcriture();
     return 1;
   }
+  // Test bloquant n° 1 : la fenêtre « message-only » ne reçoit pas les annonces générales ; on s'abonne à la veille
+  // (moderne comprise) et à l'état de l'écran.
+  RegisterSuspendResumeNotification(g_hwnd, DEVICE_NOTIFY_WINDOW_HANDLE);
+  RegisterPowerSettingNotification(g_hwnd, &ETAT_ECRAN, DEVICE_NOTIFY_WINDOW_HANDLE);
 
   UINT nb = 0;
   GetRawInputDeviceList(nullptr, &nb, sizeof(RAWINPUTDEVICELIST));
@@ -5342,6 +5544,7 @@ int main(int argc, char** argv) {
 
   ouvrirJournal();
   demarrerBarre();
+  appliquerChangementPave();  // un changement vu au lancement attendait l'icône
   chargerRegles(true);  // crée regles.json avec les gestes du MVP s'il manque
   if (AGENT && !maj::source().empty()) {
     // Mises à jour : 30 s après le lancement (pour ne pas peser sur l'ouverture de session), puis toutes les

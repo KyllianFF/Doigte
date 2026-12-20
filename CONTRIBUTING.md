@@ -27,7 +27,7 @@ Ouvrez un [ticket « Idée »](https://github.com/KyllianFF/Doigte/issues/new?te
 4. Lancez les auto-tests. Tous doivent afficher « RÉUSSI » :
 
    ```powershell
-   foreach ($t in '--test-regles','--test-toucher','--test-ancrages','--test-macro','--test-sans-echec','--test-bouclier') { .\bin\DoigteProto.exe $t }
+   foreach ($t in '--test-regles','--test-toucher','--test-ancrages','--test-bloquants','--test-macro','--test-sans-echec','--test-bouclier') { .\bin\DoigteProto.exe $t }
    ```
 
 5. Pour un changement visible, essayez-le sur un vrai pavé tactile et dites sur quel modèle dans la demande de fusion.

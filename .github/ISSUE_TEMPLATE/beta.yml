@@ -1,0 +1,73 @@
+name: Rapport de test bêta
+description: Les cinq tests bloquants sur votre PC (protocole dans docs/BETA.md).
+labels: [bêta]
+body:
+  - type: markdown
+    attributes:
+      value: "Le protocole de chaque test est dans [docs/BETA.md](https://github.com/KyllianFF/Doigte/blob/main/docs/BETA.md). Un rapport partiel est utile aussi."
+  - type: input
+    id: pc
+    attributes:
+      label: Marque et modèle du PC
+      placeholder: "Marque, gamme et modèle"
+    validations:
+      required: true
+  - type: input
+    id: pave
+    attributes:
+      label: Pavé tactile (VID et PID)
+      description: "Dans doigte_agent.log, la ligne « Pavé : \\\\?\\HID#VID_xxxx&PID_yyyy… »"
+      placeholder: "VID_2808&PID_0106"
+  - type: input
+    id: versions
+    attributes:
+      label: Version de Doigté et de Windows
+      placeholder: "Doigté 0.1.5 · Windows 11 24H2 (build 26100)"
+    validations:
+      required: true
+  - type: dropdown
+    id: t1
+    attributes:
+      label: "Test 1 · Batterie faible et veille"
+      options: [Réussi, Échoué, Pas fait]
+    validations:
+      required: true
+  - type: dropdown
+    id: t2
+    attributes:
+      label: "Test 2 · Mise à jour de Windows et du pilote"
+      options: [Réussi, Échoué, Pas fait]
+    validations:
+      required: true
+  - type: dropdown
+    id: t3
+    attributes:
+      label: "Test 3 · Barres de titre de toutes sortes"
+      options: [Réussi, Échoué, Pas fait]
+    validations:
+      required: true
+  - type: dropdown
+    id: t4
+    attributes:
+      label: "Test 4 · Plusieurs écrans"
+      options: [Réussi, Échoué, Pas fait]
+    validations:
+      required: true
+  - type: dropdown
+    id: t5
+    attributes:
+      label: "Test 5 · Aucune perte de données"
+      options: [Réussi, Échoué, Pas fait]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Ce qui a échoué ou surpris
+      description: Le test, l'étape, ce que vous avez vu.
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal
+      description: "doigte_agent.log (menu de l'icône › Dossier des journaux), relu avant envoi : il contient le nom des programmes, jamais le titre des fenêtres."
+      render: text

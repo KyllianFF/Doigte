@@ -74,6 +74,10 @@ Le résultat est dans `bin\`. Les détails sont dans le [guide de développement
 - [Guide de développement](docs/DEVELOPPEMENT.md) : programmes, format des règles, compilation, auto-tests.
 - [Journal des versions](CHANGELOG.md).
 
+## Participer à la bêta
+
+Doigté sort de bêta quand cinq tests bloquants (veille, mises à jour du pilote, barres de titre, plusieurs écrans, aucune perte de données) sont réussis sur trois marques de PC. Le protocole est dans [docs/BETA.md](docs/BETA.md), et le formulaire est [« Rapport de test bêta »](https://github.com/KyllianFF/Doigte/issues/new?template=beta.yml).
+
 ## Contribuer
 
 Signalements de bogues, idées et corrections : voir [CONTRIBUTING.md](CONTRIBUTING.md). Pour une faille de sécurité, suivez [SECURITY.md](SECURITY.md) et n'ouvrez pas de ticket public. La participation suit le [code de conduite](CODE_OF_CONDUCT.md).
