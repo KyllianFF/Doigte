@@ -859,8 +859,7 @@ void demarrerVue() {
                              if (SUCCEEDED(s.As(&s9))) s9->put_IsNonClientRegionSupportEnabled(TRUE);
                              g_ctrl->put_ZoomFactor(1.0);
                              RECT rc;
-                             GetClientRect(g_fen, &rc);
-                             rc.top += bordHaut(g_fen);
+                             GetClientRect(g_fen, &rc);  // jusqu'au bord haut (voir WM_SIZE)
                              g_ctrl->put_Bounds(rc);
                              // La page ne va nulle part ailleurs, et n'ouvre aucune fenêtre.
                              g_vue->add_NavigationStarting(
@@ -1001,7 +1000,9 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
       if (g_ctrl) {
         RECT rc;
         GetClientRect(h, &rc);
-        rc.top += bordHaut(h);
+        // Retour d'essai : la page va jusqu'au bord haut, sans bande au-dessus de Réduire et Fermer.
+        // La zone de déplacement (app-region) laisse passer le pointeur à cette fenêtre, qui y garde le
+        // redimensionnement par le haut (WM_NCHITTEST) ; les boutons, eux, restent à la page.
         g_ctrl->put_Bounds(rc);
       }
       return 0;
@@ -1156,6 +1157,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int montrer) {
   SetWindowLongW(g_fen, GWL_STYLE, LONG(STYLE_FENETRE));
   DWORD coins = 2;  // DWMWCP_ROUND : les coins arrondis de Windows 11, que le style sans légende ne donne plus de lui-même
   DwmSetWindowAttribute(g_fen, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &coins, sizeof coins);
+  // Retour d'essai : rien au-dessus de Réduire et Fermer, pas même le liseré de 1 px que Windows 11
+  // trace autour des fenêtres. L'ombre et les coins arrondis restent.
+  COLORREF sansBord = 0xFFFFFFFE;  // DWMWA_COLOR_NONE
+  DwmSetWindowAttribute(g_fen, 34 /* DWMWA_BORDER_COLOR */, &sansBord, sizeof sansBord);
   SetWindowPos(g_fen, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);  // sans la légende Windows
   SetTimer(g_fen, 2, 1500, nullptr);  // surveillance de regles.json (modifié dans le Bloc-notes, par exemple)
   ShowWindow(g_fen, montrer);

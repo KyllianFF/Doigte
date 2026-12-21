@@ -9,12 +9,14 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 - Saisie d'un raccourci : la touche Win est prise en compte, et la combinaison est retenue pendant la saisie (plus de menu Démarrer, d'Alt+Tab ni d'Alt+F4 par erreur). Seuls Win+L et Ctrl+Alt+Suppr restent à Windows.
 - Enregistrement d'une macro : Win appuyé seul (menu Démarrer) devient une étape ; l'étape suivante attend que le menu soit ouvert.
 - Macro : l'application ouverte par une étape passe au premier plan avant l'étape suivante, au lieu de rester derrière.
-- Fenêtre étroite : la phrase et l'aperçu de l'éditeur et de l'assistant de macros ne passent plus par-dessus les étapes en défilant.
+- Fenêtre étroite : la phrase et l'aperçu de l'éditeur ne passent plus par-dessus les étapes en défilant.
 - Les noms des gestes ne débordent plus de leur bouton.
-- Réduire et Fermer touchent le bord haut de la fenêtre, et Fermer épouse son coin arrondi.
+- Barre de titre : Réduire et Fermer touchent le bord haut de la fenêtre, sans bande ni liseré au-dessus, et Fermer épouse son coin arrondi.
+- Éditeur : seul le dessin du pavé capte le geste, plus tout l'encadré « Geste ».
 
 ### Ajouté
-- Assistant de macros : 43 actions Windows rangées en cinq catégories (son et musique, fenêtres et bureaux, captures, Windows, navigateur et documents).
+- Les macros se créent et se modifient dans l'éditeur de geste, action « Suite d'actions » : chaque étape a son propre « Que voulez-vous faire ? », les étapes s'enregistrent en les faisant et la macro s'essaie sans quitter l'éditeur. L'assistant à part disparaît ; « Nouvelle macro » ouvre l'éditeur.
+- 43 actions Windows rangées en cinq catégories (son et musique, fenêtres et bureaux, captures, Windows, navigateur et documents), pour l'action d'un geste comme pour une étape de macro.
 - Les étapes d'une macro se réordonnent en les glissant par leur poignée.
 - Les listes déroulantes suivent le style et le thème de l'interface.
 - Version Microsoft Store (paquet MSIX) : les mêmes programmes reconnaissent qu'ils sont installés par le Store. Le démarrage avec Windows passe par la tâche de démarrage du paquet, les mises à jour par le Store, et les données vont dans le dossier du paquet. Le mode administrateur n'existe pas dans cette version, car le Store n'accepte pas d'élévation.
