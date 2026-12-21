@@ -2,6 +2,8 @@
 
 Des gestes à plusieurs doigts sur le pavé tactile de Windows pour gérer vos fenêtres : agrandir, ancrer, réduire, fermer, sans viser les petits boutons.
 
+**Site : [kyllianff.github.io/Doigte](https://kyllianff.github.io/Doigte/)** · [Télécharger la dernière version](https://github.com/KyllianFF/Doigte/releases/latest/download/DoigteInstallation.exe)
+
 > **Statut : bêta (0.1).** Testé sur un seul modèle de PC portable. Les retours sont bienvenus : voir [Contribuer](#contribuer).
 
 ## Les gestes de départ
