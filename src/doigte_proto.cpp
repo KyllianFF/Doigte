@@ -1431,6 +1431,23 @@ bool cliquerBouton(IUIAutomation* uia, const std::wstring& nom) {
   return ok;
 }
 
+// Les fenêtres principales visibles (sans propriétaire, avec un titre, pas masquées par DWM), dans l'ordre Z.
+std::vector<HWND> fenetresPrincipales() {
+  std::vector<HWND> r;
+  EnumWindows(
+      [](HWND w, LPARAM l) -> BOOL {
+        if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER) || GetWindowTextLengthW(w) == 0) return TRUE;
+        if (GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
+        DWORD masque = 0;
+        DwmGetWindowAttribute(w, DWMWA_CLOAKED, &masque, sizeof masque);
+        if (masque) return TRUE;
+        reinterpret_cast<std::vector<HWND>*>(l)->push_back(w);
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&r));
+  return r;
+}
+
 // Faux : une macro est déjà en cours, celle-ci n'est pas lancée.
 bool jouerMacro(std::vector<Etape> etapes, std::string nom) {
   if (g_macroEnCours.exchange(true)) return false;
@@ -1446,7 +1463,9 @@ bool jouerMacro(std::vector<Etape> etapes, std::string nom) {
         Touches t;
         std::string e;
         if (!analyserTouches(s.valeur, t, e) || !envoyerTouches(t)) arret = "touches « " + s.valeur + " » refusées";
-        Sleep(40);  // le temps que l'application traite le raccourci avant l'étape suivante
+        // Le temps que l'application traite le raccourci avant l'étape suivante ; Win seul ouvre le menu
+        // Démarrer, plus lent : sa recherche doit être prête avant le texte qui suit.
+        Sleep(t.touche == VK_LWIN && t.modificateurs.empty() ? 700 : 40);
       } else if (s.faire == "texte") {
         taperTexte(large(s.valeur));
         Sleep(30);
@@ -1464,8 +1483,26 @@ bool jouerMacro(std::vector<Etape> etapes, std::string nom) {
             params.erase(0, params.find_first_not_of(L' '));
           }
         }
-        if (!lancerCommeUtilisateur(cible, params, L"")) arret = "impossible d'ouvrir « " + s.valeur + " »";
-        Sleep(400);
+        // Retour d'essai : la fenêtre ouverte restait derrière, et le texte de l'étape suivante partait
+        // dans l'application d'avant. On attend la nouvelle fenêtre (6 s au plus) et on la met au premier plan.
+        std::vector<HWND> avant = fenetresPrincipales();
+        if (!lancerCommeUtilisateur(cible, params, L"")) {
+          arret = "impossible d'ouvrir « " + s.valeur + " »";
+        } else {
+          HWND nouvelle = nullptr;
+          for (int ms = 0; ms < 6000 && !g_pause && !nouvelle; ms += 100) {
+            Sleep(100);
+            for (HWND h : fenetresPrincipales())
+              if (std::find(avant.begin(), avant.end(), h) == avant.end()) { nouvelle = h; break; }
+          }
+          if (nouvelle) {
+            Sleep(150);  // le temps qu'elle finisse de s'afficher
+            ramenerAuPremierPlan(nouvelle);
+            Sleep(250);
+          } else {
+            Sleep(400);  // déjà ouverte ailleurs (application à instance unique) : rien de neuf à ramener
+          }
+        }
       } else if (s.faire == "cliquer") {
         bool ok = false;  // l'application peut mettre un instant à afficher le bouton : jusqu'à 2 s
         for (int essai = 0; essai < 20 && !ok && !g_pause; essai++) {
@@ -1541,29 +1578,7 @@ bool fenetreDoigte(HWND h) {  // les fenêtres de Doigté ne s'enregistrent pas 
   if (r) GetClassNameW(r, c, 64);
   return !wcscmp(c, L"DoigteReglages") || !wcscmp(c, L"DoigteBarre");
 }
-std::string nomToucheEnr(DWORD vk) {  // les noms que regles.h relit (analyserTouches)
-  if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, char(vk));
-  if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
-  switch (vk) {
-    case VK_RETURN: return "Entrée";
-    case VK_ESCAPE: return "Échap";
-    case VK_TAB: return "Tab";
-    case VK_SPACE: return "Espace";
-    case VK_BACK: return "Retour";
-    case VK_DELETE: return "Suppr";
-    case VK_INSERT: return "Inser";
-    case VK_HOME: return "Début";
-    case VK_END: return "Fin";
-    case VK_PRIOR: return "Page-haut";
-    case VK_NEXT: return "Page-bas";
-    case VK_UP: return "Haut";
-    case VK_DOWN: return "Bas";
-    case VK_LEFT: return "Gauche";
-    case VK_RIGHT: return "Droite";
-    case VK_SNAPSHOT: return "Impr-écran";
-    default: return "";
-  }
-}
+std::string nomToucheEnr(DWORD vk) { return nomTouche(vk); }  // regles.h : les noms qu'analyserTouches relit
 std::string jsonEtapes(const std::vector<Etape>& etapes) {
   std::string j = "[";
   for (size_t i = 0; i < etapes.size(); i++) {
@@ -1580,7 +1595,7 @@ void traiterEnregistrement(Enregistreur* en) {
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   IUIAutomation* uia = nullptr;
   CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation), reinterpret_cast<void**>(&uia));
-  bool ctrl = false, alt = false, maj = false, win = false;
+  bool ctrl = false, alt = false, maj = false, win = false, winSeul = false;
   DWORD tDernier = 0;
   for (;;) {
     EvtEnr e;
@@ -1598,8 +1613,24 @@ void traiterEnregistrement(Enregistreur* en) {
       if (vk == VK_LWIN || vk == VK_RWIN) return win = b, true;
       return false;
     };
-    if (e.clavier && modif(e.vk, e.bas)) continue;
-    if (e.clavier && !e.bas) continue;
+    // Win appuyé puis relâché seul ouvre le menu Démarrer : c'est une étape (retour d'essai : « Win,
+    // notepad, Entrée » s'enregistrait sans le Win, et le texte partait dans l'application d'avant).
+    bool winSeulRelache = false;
+    if (e.clavier && (e.vk == VK_LWIN || e.vk == VK_RWIN)) {
+      if (e.bas) {
+        if (!win) winSeul = true;
+        win = true;
+        continue;
+      }
+      win = false;
+      if (!winSeul) continue;
+      winSeul = false;
+      winSeulRelache = true;
+    } else if (e.clavier && e.bas) {
+      winSeul = false;  // Win + une autre touche (Ctrl compris) : la combinaison, pas Win seul
+    }
+    if (!winSeulRelache && e.clavier && modif(e.vk, e.bas)) continue;
+    if (!winSeulRelache && e.clavier && !e.bas) continue;
     HWND fg = GetForegroundWindow();
     std::vector<Etape> ajout;
     std::lock_guard<std::mutex> v(en->mx);
@@ -1615,6 +1646,9 @@ void traiterEnregistrement(Enregistreur* en) {
         f->Release();
       }
       if (secret) { en->motsDePasse++; continue; }
+      if (winSeulRelache) {
+        ajout.push_back({"touches", "Win", 0});
+      } else {
       // Le caractère produit, AltGr compris (Ctrl + Alt sur les claviers français : « @ », « € »…).
       BYTE etat[256]{};
       if (maj) etat[VK_SHIFT] = 0x80;
@@ -1641,6 +1675,7 @@ void traiterEnregistrement(Enregistreur* en) {
         std::string t = std::string(ctrl ? "Ctrl+" : "") + (alt ? "Alt+" : "") + (maj ? "Maj+" : "") + (win ? "Win+" : "") + nom;
         ajout.push_back({"touches", t, 0});
       }
+      }  // pas Win seul
     } else {
       IUIAutomationElement* el = nullptr;
       std::string nom;
@@ -3203,6 +3238,28 @@ int testerRegles() {
     verifier(ok, "alt + F4 (minuscules, espaces) → Alt et F4");
     ok = analyserTouches("Ctrl+Entrée", t, e) && t.touche == VK_RETURN;
     verifier(ok, "Ctrl+Entrée → touche Entrée");
+    // Les actions Windows de l'assistant de macros (ACTIONS_WINDOWS, reglages.html) : toutes doivent se lire.
+    const char* actionsWindows[] = {"Volume-haut", "Volume-bas", "Muet", "Lecture", "Suivant", "Précédent", "Arrêt", "Win+D", "Win+M",
+                                    "Win+Tab", "Win+Z", "Ctrl+Win+D", "Ctrl+Win+Droite", "Ctrl+Win+Gauche", "Ctrl+Win+F4", "Win+Maj+S",
+                                    "Win+Impr-écran", "Win+L", "Win", "Win+S", "Win+I", "Win+E", "Ctrl+Maj+Échap", "Win+N", "Win+A",
+                                    "Win+V", "Win+Point", "Win+R", "Win+P", "Win+Plus", "Win+Moins", "Ctrl+T", "Ctrl+W", "Ctrl+Maj+T",
+                                    "Ctrl+Tab", "Ctrl+Maj+Tab", "F5", "Ctrl+C", "Ctrl+V", "Ctrl+Z", "Ctrl+Y", "Ctrl+S", "Ctrl+F"};
+    int lues = 0;
+    for (const char* a : actionsWindows) {
+      Touches x;
+      std::string err;
+      if (analyserTouches(a, x, err)) lues++;
+      else printf("    %s : %s\n", a, err.c_str());
+    }
+    verifier(lues == int(std::size(actionsWindows)), "les 43 actions Windows de l'assistant de macros se lisent");
+    // Les noms que l'enregistreur et la saisie d'un raccourci écrivent se relisent tous.
+    bool relus = true;
+    for (DWORD vk = 1; vk < 256; vk++) {
+      std::string n = nomTouche(vk), err;
+      Touches x;
+      if (!n.empty() && !analyserTouches("Ctrl+" + n, x, err)) relus = false, printf("    %s : %s\n", n.c_str(), err.c_str());
+    }
+    verifier(relus, "chaque nom de touche écrit se relit");
   }
 
   printf("Fichier : création, relecture à chaud, erreur qui garde les règles d'avant\n");

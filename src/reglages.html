@@ -18,7 +18,7 @@
   --ombre:0 1px 2px rgba(17,19,24,.05);--ombre-barre:0 1px 0 var(--ligne),0 6px 14px -10px rgba(17,19,24,.22);
   --lueur-bleue:rgba(37,99,235,.22);--lueur-verte:rgba(22,163,74,.24);
   --mono:"Cascadia Code","Cascadia Mono","JetBrains Mono",Consolas,monospace;
-  --courbe:cubic-bezier(.2,0,0,1);--h-titre:28px;
+  --courbe:cubic-bezier(.2,0,0,1);--h-titre:32px;
 }
 @media (prefers-color-scheme: dark){:root{
   --shell:#08090C;--fond:#0D0F14;--surface:#161920;--surface2:#1A1E26;--surface-pleine:#1E222B;
@@ -68,6 +68,8 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border
 .titre-fen-boutons button{width:46px;height:100%;border:none;border-radius:0;padding:0;background:transparent;color:var(--texte);display:grid;place-items:center;transition:background-color .1s var(--courbe),color .1s var(--courbe)}
 .titre-fen-boutons button:hover{background:var(--survol)}
 .titre-fen-boutons button:active{background:var(--appui)}
+/* Retour d'essai : comme dans Windows 11, Fermer épouse le coin arrondi de la fenêtre (8 px). */
+.titre-fen-boutons .fermer{border-top-right-radius:8px}
 .titre-fen-boutons .fermer:hover{background:#C42B1C;color:#FFFFFF}
 .titre-fen-boutons .fermer:active{background:#B3271A;color:#FFFFFF}
 body.inactif .titre-fen,body.inactif .titre-fen-boutons button:not(:hover){color:color-mix(in srgb,var(--texte) 42%,transparent)}
@@ -193,7 +195,8 @@ h2{margin:0;font-size:14px;font-weight:600}
 .segments button+button{border-left:1px solid var(--bord-fort)}
 .segments button:hover{background:var(--survol)}
 .segments button[aria-pressed="true"]{background:var(--accent);color:var(--accent-texte)}
-.mvts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.mvts{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:4px}
+.mvts .option{min-width:0}.mvts .option svg{flex:none}.mvts .option span{min-width:0;overflow-wrap:anywhere;line-height:1.25}
 .pave{position:relative;border:1px solid var(--ligne);border-radius:10px;background:var(--surface2);padding:8px;color:var(--texte2)}
 .pave svg{display:block;width:100%;height:auto}
 .pave .grille{stroke:var(--bord);stroke-width:1}
@@ -216,6 +219,16 @@ h2{margin:0;font-size:14px;font-weight:600}
 .pave .ecoute span{overflow:hidden;text-overflow:ellipsis}
 input[type=text],input[type=search],select{height:32px;padding:0 10px;border-radius:7px;border:1px solid var(--bord-fort);background:var(--surface);min-width:0;width:100%;transition:border-color .12s var(--courbe),box-shadow .12s var(--courbe)}
 input[type=text]:focus,input[type=search]:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
+/* Listes aux couleurs de l'interface (habiller) : le <select> reste, caché, pour la valeur et « change ». */
+.liste{position:relative;display:flex;min-width:0;max-width:100%}
+.liste-native{position:absolute;inset:0;opacity:0;pointer-events:none}
+.liste-bouton{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:32px;padding:0 8px 0 10px;border-radius:7px;border:1px solid var(--bord-fort);background:var(--surface);color:var(--texte);text-align:left;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
+.liste-bouton:hover{background:var(--survol)}.liste-bouton[aria-expanded="true"],.liste-bouton:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
+.liste-texte{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.liste-bouton svg{flex:none;color:var(--texte2)}
+.liste-menu{position:fixed;z-index:60;overflow:auto;padding:4px;border-radius:10px;border:1px solid var(--bord-fort);background:var(--surface-pleine);box-shadow:0 16px 36px -14px rgba(0,0,0,.45);outline:none;animation:liste-ouvre .12s var(--courbe)}
+.liste-option{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:7px 10px;border-radius:6px;white-space:nowrap;cursor:default}
+.liste-option.actif{background:var(--survol)}.liste-option[aria-selected="true"]{color:var(--accent);font-weight:500}.liste-option svg{color:var(--accent)}
+@keyframes liste-ouvre{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 input.mono{font-family:var(--mono);font-size:13px}
 label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .messages{display:flex;flex-direction:column;gap:6px}
@@ -230,9 +243,11 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .pied{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 /* ---- Éditeur de geste (refonte, maquette validée) : l'aperçu à gauche, trois étapes à droite. ---- */
 .ed-grille{display:grid;grid-template-columns:minmax(340px,1fr) minmax(400px,500px);gap:20px;align-items:start}
-@media (max-width:1060px){.ed-grille{grid-template-columns:1fr}.ed-scene{position:static}.ed-ecran{width:min(100%,440px)}}
 .ed-scene{display:flex;flex-direction:column;gap:12px;position:sticky;top:0;min-width:0}
 .ed-scene .phrase{font-size:14.5px}
+/* Une colonne : l'aperçu défile avec le reste. Retour d'essai : cette règle venait avant celle du dessus,
+   qui remettait « sticky » ; l'aperçu passait alors par-dessus les étapes en défilant. */
+@media (max-width:1060px){.ed-grille{grid-template-columns:1fr}.ed-scene{position:static}.ed-ecran{width:min(100%,440px)}}
 .ed-ecran{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;border:1px solid var(--bord-surface);
   background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 22%,var(--surface-pleine)),var(--surface-pleine) 62%)}
 .ed-taches{position:absolute;left:0;right:0;bottom:0;height:9%;display:flex;justify-content:center;align-items:center;gap:6px;
@@ -301,7 +316,7 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .ed-reglette{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--texte2)}
 .ed-reglette input{flex:1;accent-color:var(--accent)}
 .ed-reglette output{min-width:44px;text-align:right;font-weight:600;color:var(--texte);font-variant-numeric:tabular-nums}
-#vue-editeur .mvts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#vue-editeur .mvts{grid-template-columns:repeat(auto-fill,minmax(138px,1fr))}
 #vue-editeur .pied{margin-top:4px}
 @media (prefers-reduced-motion:reduce){.ed-fen,.ed-doigts{transition:none}.ed-doigts.appui b,.ed-badge{animation:none}}
 /* Assistant de macros dans le cadre de l'éditeur (retour d'essai). */
@@ -344,6 +359,7 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .stats-apercu{margin:0;padding:12px 14px;max-height:260px;overflow:auto;border:1px solid var(--bord-surface);border-radius:8px;background:var(--fond);font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;color:var(--texte)}
 .raccourci{display:inline-flex;gap:4px}
 .puces{display:flex;flex-wrap:wrap;gap:6px}
+.groupes-puces{display:flex;flex-direction:column;gap:14px}.groupe-puces{display:flex;flex-direction:column;gap:6px}
 .puce{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 8px;border-radius:999px;border:1px solid var(--bord-fort);background:var(--surface);font-size:13px;transition:background-color .12s var(--courbe),border-color .12s var(--courbe)}
 .puce:hover{background:var(--survol)}
 .puce[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-doux)}
@@ -454,7 +470,7 @@ body.focus main{margin:0 auto;width:100%;max-width:900px;min-height:100%;justify
 .tuile b{display:block;font-weight:600}.tuile small{display:block;color:var(--texte2);font-size:12.5px;margin-top:2px}
 .champ-macro{display:flex;flex-direction:column;gap:6px;max-width:520px}
 .liste-etapes{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
-.carte-etape{display:grid;grid-template-columns:26px 20px auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--bord-surface);border-radius:10px;background:var(--surface)}
+.carte-etape{display:grid;grid-template-columns:14px 20px 20px auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--bord-surface);border-radius:10px;background:var(--surface)}
 .carte-etape .num{font-family:var(--mono);font-size:12px;color:var(--texte2);font-variant-numeric:tabular-nums}
 .carte-etape svg{color:var(--texte2)}
 .carte-etape .verbe{white-space:nowrap;color:var(--texte2)}
@@ -462,8 +478,13 @@ body.focus main{margin:0 auto;width:100%;max-width:900px;min-height:100%;justify
 .carte-etape .ms{display:flex;align-items:center;gap:6px}.carte-etape .ms input{width:84px}
 .carte-etape .outils{display:flex;gap:2px}
 .carte-etape .outils .btn{height:28px;padding:0 8px}
+.poignee{display:grid;place-items:center;height:30px;margin-left:-4px;color:var(--texte2);cursor:grab;touch-action:none;border-radius:4px;user-select:none}
+.poignee:hover{color:var(--texte);background:var(--survol)}
+.en-glisse .carte-etape{transition:transform .15s var(--courbe)}
+.carte-etape.glisse{position:relative;z-index:2;transition:none;cursor:grabbing;box-shadow:0 10px 24px -12px rgba(0,0,0,.45);border-color:var(--accent)}
+.en-glisse,.en-glisse *{cursor:grabbing;user-select:none}
 .ajout-etape{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.ajout-etape select{width:auto}
+.ajout-etape .liste{flex:none;width:auto}.ajout-etape .liste-bouton{min-width:170px}
 .notes-macro{color:var(--texte2);font-size:13px;margin:0}
 .geste-macro{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:20px;align-items:start}
 #macro-geste{padding:12px;border-radius:10px;border:1px solid var(--bord-surface);transition:box-shadow .15s var(--courbe),border-color .15s var(--courbe)}
@@ -480,7 +501,7 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
 .decompte{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--fond) 92%,transparent)}
 .decompte span{font-size:72px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .decompte p{margin:0;color:var(--texte2)}
-@media (max-width:860px){.tuiles{grid-template-columns:1fr}.geste-macro{grid-template-columns:1fr}.carte-etape{grid-template-columns:22px 18px minmax(0,1fr) auto}.carte-etape .verbe{display:none}}
+@media (max-width:860px){.tuiles{grid-template-columns:1fr}.geste-macro{grid-template-columns:1fr}.carte-etape{grid-template-columns:14px 18px 18px minmax(0,1fr) auto}.carte-etape .verbe{display:none}}
 [hidden]{display:none!important}
 @media (max-width:860px){
   aside{width:60px;padding:14px 8px}.marque>div,.nav span,.etat small,#b-pause span,.etat-ligne span,.badge{display:none}
@@ -598,7 +619,7 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
             <div class="ed-sous">Autres actions</div>
             <div class="ed-tuiles ed-actions" id="f-actions" role="group" aria-label="Autres actions"></div>
             <div id="f-touches" hidden>
-              <label class="champ" for="f-touches-texte">Touches : cliquez puis appuyez sur la combinaison, ou écrivez-la</label>
+              <label class="champ" for="f-touches-texte">Touches : cliquez puis appuyez sur la combinaison (Win compris), ou écrivez-la. Win+L et Ctrl+Alt+Suppr restent à Windows : écrivez-les.</label>
               <input type="text" class="mono" id="f-touches-texte" placeholder="Ctrl+Maj+T" autocomplete="off" spellcheck="false">
             </div>
             <div id="f-lancer" hidden>
@@ -763,6 +784,79 @@ function svgVide(petite) {
 function ic(nom, petite) {  // une icône du jeu commun (contenu de confiance, généré depuis icones.h)
   const s = svgVide(petite); s.innerHTML = ICONES[nom] || ""; return s;
 }
+// ---- Listes déroulantes (retour d'essai) ----------------------------------------------------------
+// Le menu d'un <select> est dessiné par Windows, hors du thème. habiller(select) garde le <select> (valeur,
+// « change », options) mais le cache derrière un bouton et un menu aux couleurs de l'interface, au clavier aussi.
+let listeOuverte = null;
+function habiller(sel) {
+  if (sel._habille) return sel._habille;
+  const texte = el("span", { class: "liste-texte" }), fleche = svgVide(true); fleche.innerHTML = '<path d="M6 9L12 15L18 9"/>';
+  const bouton = el("button", { type: "button", class: "liste-bouton", "aria-haspopup": "listbox", "aria-expanded": "false" }, texte, fleche);
+  const enveloppe = el("span", { class: "liste" }, bouton);
+  if (sel.parentNode) sel.parentNode.insertBefore(enveloppe, sel);
+  enveloppe.append(sel);
+  if (sel.id) { bouton.id = sel.id + "-bouton"; document.querySelectorAll('label[for="' + sel.id + '"]').forEach((l) => l.setAttribute("for", bouton.id)); }
+  bouton.setAttribute("aria-label", sel.getAttribute("aria-label") || (sel.id && document.querySelector('label[for="' + bouton.id + '"]') ? document.querySelector('label[for="' + bouton.id + '"]').textContent : ""));
+  sel.classList.add("liste-native"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  const maj = () => { const o = sel.options[sel.selectedIndex]; texte.textContent = o ? o.textContent : ""; };
+  sel._majListe = maj; maj();
+  new MutationObserver(maj).observe(sel, { childList: true, subtree: true, characterData: true });
+  sel.addEventListener("change", maj);
+  bouton.addEventListener("click", () => ouvrirListe(sel, bouton));
+  bouton.addEventListener("keydown", (ev) => { if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); ouvrirListe(sel, bouton); } });
+  sel._habille = enveloppe;
+  return enveloppe;
+}
+function fermerListe() {
+  if (!listeOuverte) return;
+  listeOuverte.menu.remove(); listeOuverte.bouton.setAttribute("aria-expanded", "false"); listeOuverte = null;
+}
+function ouvrirListe(sel, bouton) {
+  if (listeOuverte && listeOuverte.bouton === bouton) { fermerListe(); return; }
+  fermerListe();
+  const menu = el("div", { class: "liste-menu", role: "listbox", tabindex: "-1" });
+  let courant = Math.max(0, sel.selectedIndex);
+  const actif = (i, defiler = true) => {
+    courant = i; items.forEach((it, k) => it.classList.toggle("actif", k === i));
+    menu.setAttribute("aria-activedescendant", "lo-" + i); if (defiler && items[i]) items[i].scrollIntoView({ block: "nearest" });
+  };
+  const choisir = (i) => {
+    fermerListe(); bouton.focus();
+    if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+  };
+  const items = [...sel.options].map((o, i) => {
+    const it = el("div", { class: "liste-option", role: "option", id: "lo-" + i, "aria-selected": String(i === sel.selectedIndex) }, el("span", { texte: o.textContent }));
+    if (i === sel.selectedIndex) { const c = ic("coche", true); it.append(c); }
+    it.addEventListener("click", () => choisir(i));
+    it.addEventListener("pointermove", () => { if (courant !== i) actif(i, false); });
+    return it;
+  });
+  menu.append(...items);
+  document.body.append(menu);
+  const r = bouton.getBoundingClientRect(), bas = innerHeight - r.bottom - 8, haut = r.top - 8, versHaut = bas < 220 && haut > bas;
+  menu.style.minWidth = r.width + "px";
+  menu.style.maxHeight = Math.max(120, Math.min(320, versHaut ? haut : bas)) + "px";
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+  if (versHaut) menu.style.bottom = innerHeight - r.top + 4 + "px"; else menu.style.top = r.bottom + 4 + "px";
+  bouton.setAttribute("aria-expanded", "true");
+  listeOuverte = { menu, bouton };
+  actif(courant); menu.focus({ preventScroll: true });
+  menu.addEventListener("keydown", (ev) => {
+    const k = ev.key;
+    if (k === "ArrowDown") actif(Math.min(items.length - 1, courant + 1));
+    else if (k === "ArrowUp") actif(Math.max(0, courant - 1));
+    else if (k === "Home") actif(0);
+    else if (k === "End") actif(items.length - 1);
+    else if (k === "Enter" || k === " ") choisir(courant);
+    else if (k === "Escape" || k === "Tab") { fermerListe(); bouton.focus(); }
+    else return;
+    ev.preventDefault(); ev.stopPropagation();
+  });
+}
+document.addEventListener("pointerdown", (ev) => { if (listeOuverte && !listeOuverte.menu.contains(ev.target) && !listeOuverte.bouton.contains(ev.target)) fermerListe(); }, true);
+document.addEventListener("scroll", (ev) => { if (listeOuverte && !listeOuverte.menu.contains(ev.target)) fermerListe(); }, true);
+window.addEventListener("resize", () => fermerListe());
+window.addEventListener("blur", () => fermerListe());
 function icGeste(doigts, mvt, petite) {  // les glissements : points des doigts + flèche ; le reste : le jeu commun
   if (mvt === "toucher" || mvt === "toucher-long") {  // les points des doigts, avec un arc (toucher) ou un cercle (long)
     const s = svgVide(petite), n = Math.max(1, Math.min(5, doigts)), pas = n > 3 ? 3.6 : 4.4;
@@ -1363,7 +1457,7 @@ function afficherEditeur() {
   const e = edition; if (!e) return;
   const s = $("f-appli"), liste = [...new Set([...apps, e.app].filter(Boolean))].sort((a, b) => nomAppli(a).localeCompare(nomAppli(b)));
   s.replaceChildren(el("option", { value: "", texte: "Toutes les applications" }), ...liste.map((a) => el("option", { value: a, texte: nomAppli(a) + "  ·  " + a })), el("option", { value: "*", texte: "Autre programme…" }));
-  s.value = e.appAutre ? "*" : e.app; $("f-appli-autre").hidden = !e.appAutre;
+  s.value = e.appAutre ? "*" : e.app; if (s._majListe) s._majListe(); $("f-appli-autre").hidden = !e.appAutre;
   $("f-doigts").replaceChildren(...[2, 3, 4, 5].map((n) => el("button", { type: "button", "aria-pressed": String(e.doigts === n), "aria-label": n + " doigts", texte: String(n), onclick: () => { e.doigts = n; afficherEditeur(); } })));
   $("f-mvts").replaceChildren(...MVTS.map(([id, nom]) => option(e.mvt === id, [icGeste(e.doigts, id), el("span", { texte: nom })], () => { e.mvt = id; afficherEditeur(); avancer("action"); })));
   $("f-touches").hidden = e.action !== "touches"; $("f-lancer").hidden = e.action !== "lancer"; $("f-retrecir").hidden = e.action !== "retrecir";
@@ -1520,6 +1614,7 @@ function recevoir(m) {
     etat = m; if (!m.agent) etatAgent = null; afficherEtat(); if (edition) afficherEditeur();
     if (accueil) { if (changeAgent) afficherAccueil(); else majEcouteAccueil(); }  // sans relancer les animations toutes les 5 s
   }
+  else if (m.t === "touches-saisies") touchesSaisies(m.valeur);  // un champ de raccourci : la combinaison captée par la fenêtre
   else if (m.t === "etat-agent") { etatAgent = m.donnees; if (etatAgent && etatAgent.rapport) nouveauRapport(Number(etatAgent.rapport)); afficherEtat(); }
   else if (m.t === "contacts") { const mi = miroirActif(); if (mi && m.donnees) mi.trame(m.donnees); }  // pavé miroir
   else if (m.t === "applications") {
@@ -1745,8 +1840,21 @@ const TYPES_MACRO = [
   { id: "raccourci", nom: "Appuyer sur un raccourci", aide: "Une combinaison de touches, comme Ctrl + Maj + T.", ic: "touches" },
   { id: "suite", nom: "Enregistrer une suite d'actions", aide: "Montrez-la une fois au clavier et en cliquant : Doigté la refera.", ic: "reprendre" },
   { id: "windows", nom: "Action Windows", aide: "Volume, capture d'écran, bureau, verrouillage…", ic: "reglages" }];
-const ACTIONS_WINDOWS = [["Monter le son", "Volume-haut"], ["Baisser le son", "Volume-bas"], ["Couper le son", "Muet"],
-  ["Lecture / pause", "Lecture"], ["Capture d'écran", "Win+Maj+S"], ["Afficher le bureau", "Win+D"], ["Vue des tâches", "Win+Tab"], ["Verrouiller l'ordinateur", "Win+L"]];
+// Retour d'essai : bien plus d'actions, rangées par catégorie. Chacune est un raccourci de Windows 11 ;
+// Win+L passe par la fonction de verrouillage de Windows (regles.h), qui refuse ce raccourci simulé.
+const ACTIONS_WINDOWS = [
+  ["Son et musique", [["Monter le son", "Volume-haut"], ["Baisser le son", "Volume-bas"], ["Couper le son", "Muet"], ["Lecture / pause", "Lecture"],
+    ["Piste suivante", "Suivant"], ["Piste précédente", "Précédent"], ["Arrêter la lecture", "Arrêt"]]],
+  ["Fenêtres et bureaux", [["Afficher le bureau", "Win+D"], ["Réduire toutes les fenêtres", "Win+M"], ["Vue des tâches", "Win+Tab"], ["Dispositions d'ancrage", "Win+Z"],
+    ["Nouveau bureau virtuel", "Ctrl+Win+D"], ["Bureau suivant", "Ctrl+Win+Droite"], ["Bureau précédent", "Ctrl+Win+Gauche"], ["Fermer ce bureau", "Ctrl+Win+F4"]]],
+  ["Captures d'écran", [["Capturer une zone", "Win+Maj+S"], ["Capturer tout l'écran", "Win+Impr-écran"]]],
+  ["Windows", [["Verrouiller l'ordinateur", "Win+L"], ["Menu Démarrer", "Win"], ["Rechercher", "Win+S"], ["Paramètres", "Win+I"], ["Explorateur de fichiers", "Win+E"],
+    ["Gestionnaire des tâches", "Ctrl+Maj+Échap"], ["Notifications et calendrier", "Win+N"], ["Paramètres rapides", "Win+A"], ["Historique du presse-papiers", "Win+V"],
+    ["Emoji", "Win+Point"], ["Exécuter", "Win+R"], ["Projeter sur un écran", "Win+P"], ["Loupe : zoomer", "Win+Plus"], ["Loupe : dézoomer", "Win+Moins"]]],
+  ["Navigateur et documents", [["Nouvel onglet", "Ctrl+T"], ["Fermer l'onglet", "Ctrl+W"], ["Rouvrir l'onglet fermé", "Ctrl+Maj+T"], ["Onglet suivant", "Ctrl+Tab"],
+    ["Onglet précédent", "Ctrl+Maj+Tab"], ["Actualiser", "F5"], ["Copier", "Ctrl+C"], ["Coller", "Ctrl+V"], ["Annuler", "Ctrl+Z"], ["Rétablir", "Ctrl+Y"],
+    ["Enregistrer", "Ctrl+S"], ["Rechercher dans la page", "Ctrl+F"]]]];
+const NOM_ACTION_WINDOWS = Object.fromEntries(ACTIONS_WINDOWS.flatMap(([, l]) => l.map(([nom, v]) => [v, nom])));
 const FAIRE = {  // chaque étape : son icône, son verbe, la clé de sa valeur dans le fichier
   touches: { ic: "touches", verbe: "Appuyer sur", cle: "valeur", aide: "Ctrl+Entrée" },
   texte: { ic: "fichier", verbe: "Taper", cle: "valeur", aide: "Bonjour" },
@@ -1782,7 +1890,7 @@ function suggestionMacro(m) {  // le geste libre le plus proche : plus de doigts
 function phraseEtape(s) {
   const f = FAIRE[s.faire]; if (!f) return s.faire;
   if (s.faire === "attendre") return "Attendre " + (s.ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " s";
-  if (s.faire === "lancer") return "Ouvrir " + (/\.exe$/i.test(s.valeur) ? nomAppli(s.valeur) : s.valeur);
+  if (s.faire === "touches") return NOM_ACTION_WINDOWS[s.valeur] || "Appuyer sur " + String(s.valeur).split("+").join(" + ");  // « Verrouiller l'ordinateur » plutôt que « Win + L »
   if (s.faire === "touches") return "Appuyer sur " + String(s.valeur).split("+").join(" + ");
   return f.verbe + " « " + etapeValeur(s) + " »";
 }
@@ -1891,12 +1999,14 @@ function afficherMacro() {
       if (!m.appsDemandees) { m.appsDemandees = true; envoyer({ t: "applications" }); }  // une fois : la réponse réaffiche
     } else if (m.type === "raccourci") {
       const champ = el("input", { type: "text", class: "mono", placeholder: "Cliquez ici puis appuyez sur la combinaison", value: m.saisie, autocomplete: "off", spellcheck: "false", "aria-label": "Raccourci" });
-      champ.addEventListener("keydown", (ev) => { const t = touchesDe(ev); if (t) { ev.preventDefault(); champ.value = t; m.saisie = t; majPiedMacro(); } });
+      champTouches(champ, (t) => { m.saisie = t; majPiedMacro(); });
       champ.addEventListener("input", () => { m.saisie = champ.value; majPiedMacro(); });
       corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Quel raccourci ?" }), champ));
     } else if (m.type === "windows") {
-      corps.push(el("div", { class: "puces", role: "group", "aria-label": "Action Windows" }, ...ACTIONS_WINDOWS.map(([nom, v]) =>
-        el("button", { type: "button", class: "puce", "aria-pressed": String(m.saisie === v), onclick: () => { m.saisie = v; afficherMacro(); } }, ic(m.saisie === v ? "coche" : "plus", true), el("span", { texte: nom })))));
+      corps.push(el("div", { class: "groupes-puces" }, ...ACTIONS_WINDOWS.map(([titre, liste]) => el("div", { class: "groupe-puces", role: "group", "aria-label": titre },
+        el("span", { class: "champ", texte: titre }),
+        el("div", { class: "puces" }, ...liste.map(([nom, v]) =>
+          el("button", { type: "button", class: "puce", title: v, "aria-pressed": String(m.saisie === v), onclick: () => { m.saisie = v; afficherMacro(); } }, ic(m.saisie === v ? "coche" : "plus", true), el("span", { texte: nom }))))))));
     }
   } else if (m.ecran === 2) {
     sous.textContent = "Faites l'action une fois, comme d'habitude : Doigté la note, puis la refera.";
@@ -1912,7 +2022,7 @@ function afficherMacro() {
     corps.push(el("ol", { class: "liste-etapes" }, ...m.etapes.map((s, k) => carteEtape(m, s, k))));
     if (!m.etapes.length) corps.push(el("p", { class: "notes-macro", texte: "Aucune étape pour l'instant : ajoutez-en une ci-dessous." }));
     const choix = el("select", { "aria-label": "Type d'étape" }, ...Object.keys(FAIRE).map((k) => el("option", { value: k, texte: FAIRE[k].verbe })));
-    corps.push(el("div", { class: "ajout-etape" }, choix, bouton("Ajouter une étape", "", () => {
+    corps.push(el("div", { class: "ajout-etape" }, habiller(choix), bouton("Ajouter une étape", "", () => {
       const f = choix.value; m.etapes.push(f === "attendre" ? { faire: f, ms: 1000 } : { faire: f, [FAIRE[f].cle]: "" }); afficherMacro();
       const champs = $("macro-corps").querySelectorAll(".carte-etape input"); if (champs.length) champs[champs.length - 1].focus(); })));
     if (m.notes && (m.notes.clicsIgnores || m.notes.motsDePasse))
@@ -1943,7 +2053,7 @@ function afficherMacro() {
       const s = el("select", { "aria-label": "Application" }, el("option", { value: "", texte: "Choisissez une application…" }),
         ...[...new Set([...apps, m.app].filter(Boolean))].sort().map((a) => el("option", { value: a, texte: nomAppli(a) + "  ·  " + a })));
       s.value = m.app; s.addEventListener("change", () => { m.app = s.value; afficherMacro(); });
-      corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Application" }), s));
+      corps.push(el("label", { class: "champ-macro" }, el("span", { class: "champ", texte: "Application" }), habiller(s)));
       if (!m.appsDemandees) { m.appsDemandees = true; envoyer({ t: "applications" }); }  // une fois : la réponse réaffiche
     }
     if (m.doigts === 2 && (m.ou === "partout" || m.ou === "application"))
@@ -2002,13 +2112,58 @@ function carteEtape(m, s, k) {
   } else {
     valeur = el("input", { type: "text", class: s.faire === "touches" || s.faire === "lancer" ? "mono" : "", value: s[f.cle] || "", placeholder: f.aide, "aria-label": f.verbe });
     valeur.addEventListener("input", () => { s[f.cle] = valeur.value; majPiedMacro(); });
-    if (s.faire === "touches") valeur.addEventListener("keydown", (ev) => { const t = touchesDe(ev); if (t) { ev.preventDefault(); valeur.value = t; s.valeur = t; majPiedMacro(); } });
+    if (s.faire === "touches") champTouches(valeur, (t) => { s.valeur = t; majPiedMacro(); });
   }
   const outil = (texte, aria, fn, off) => el("button", { type: "button", class: "btn fantome", texte, "aria-label": aria, title: aria, onclick: fn, disabled: !!off });
-  return el("li", { class: "carte-etape" }, el("span", { class: "num", texte: String(k + 1) }), ic(f ? f.ic : "rien", true),
+  // Retour d'essai : réordonner aux flèches devient pénible avec beaucoup d'étapes. La poignée se glisse ;
+  // les flèches restent pour le clavier.
+  const poignee = el("span", { class: "poignee", title: "Glisser pour déplacer l'étape", "aria-hidden": "true" }, poigneeSvg());
+  const li = el("li", { class: "carte-etape" }, poignee, el("span", { class: "num", texte: String(k + 1) }), ic(f ? f.ic : "rien", true),
     el("span", { class: "verbe", texte: f ? f.verbe : s.faire }), valeur,
     el("span", { class: "outils" }, outil("↑", "Monter l'étape " + (k + 1), () => deplacer(-1), k === 0), outil("↓", "Descendre l'étape " + (k + 1), () => deplacer(1), k === m.etapes.length - 1),
       outil("Ralentir", "Une demi-seconde de plus après l'étape " + (k + 1), ralentir), outil("✕", "Supprimer l'étape " + (k + 1), () => { m.etapes.splice(k, 1); afficherMacro(); })));
+  poignee.addEventListener("pointerdown", (ev) => { if (ev.button === 0) glisserEtape(ev, li, poignee, m); });
+  poignee.addEventListener("mousedown", (ev) => ev.preventDefault());  // pas de sélection de texte en glissant
+  return li;
+}
+function poigneeSvg() {  // six points, comme les poignées de Windows
+  const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 10 16"); s.setAttribute("width", "10"); s.setAttribute("height", "16");
+  for (const [x, y] of [[2.5, 3], [7.5, 3], [2.5, 8], [7.5, 8], [2.5, 13], [7.5, 13]]) {
+    const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", "1.4"); c.setAttribute("fill", "currentColor"); s.append(c);
+  }
+  return s;
+}
+// Glisser une étape : elle suit le pointeur, les autres s'écartent ; au relâchement, l'ordre est enregistré.
+// La zone qui défile suit quand le pointeur approche de son bord.
+function glisserEtape(ev, li, poignee, m) {
+  ev.preventDefault();
+  const rangs = [...li.parentElement.children], depart = rangs.indexOf(li), zone = $("defile");
+  if (depart < 0 || rangs.length < 2) return;
+  const boites = rangs.map((r) => r.getBoundingClientRect()), r0 = boites[depart];
+  const pas = rangs.length > 1 ? Math.abs(boites[1].top - boites[0].top) : r0.height + 6;
+  const y0 = ev.clientY, s0 = zone.scrollTop;
+  let cible = depart;
+  li.classList.add("glisse"); li.parentElement.classList.add("en-glisse");
+  try { poignee.setPointerCapture(ev.pointerId); } catch {}
+  const bouger = (e) => {
+    const z = zone.getBoundingClientRect();
+    if (e.clientY < z.top + 40) zone.scrollTop -= 12; else if (e.clientY > z.bottom - 40) zone.scrollTop += 12;
+    const dy = e.clientY - y0 + (zone.scrollTop - s0), centre = r0.top + r0.height / 2 + dy;
+    li.style.transform = "translateY(" + dy + "px)";
+    cible = 0;
+    boites.forEach((b, i) => { if (i !== depart && b.top + b.height / 2 < centre) cible++; });
+    rangs.forEach((r, i) => {
+      if (i === depart) return;
+      const d = i > depart && i <= cible ? -pas : i < depart && i >= cible ? pas : 0;
+      r.style.transform = d ? "translateY(" + d + "px)" : "";
+    });
+  };
+  const finir = () => {
+    removeEventListener("pointermove", bouger); removeEventListener("pointerup", finir); removeEventListener("pointercancel", finir);
+    rangs.forEach((r) => { r.style.transform = ""; }); li.classList.remove("glisse"); li.parentElement.classList.remove("en-glisse");
+    if (cible !== depart) { const [x] = m.etapes.splice(depart, 1); m.etapes.splice(cible, 0, x); afficherMacro(); }
+  };
+  addEventListener("pointermove", bouger); addEventListener("pointerup", finir); addEventListener("pointercancel", finir);
 }
 // Le raccourci appuyé dans un champ s'écrit de lui-même (« Ctrl+Maj+T ») ; null : laisser la frappe.
 function touchesDe(ev) {
@@ -2018,6 +2173,25 @@ function touchesDe(ev) {
   const t = []; if (ev.ctrlKey) t.push("Ctrl"); if (ev.altKey) t.push("Alt"); if (ev.shiftKey) t.push("Maj"); if (ev.metaKey) t.push("Win");
   t.push(NOMS_TOUCHES[ev.key] || (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key));
   return t.join("+");
+}
+// Champs de raccourci (retour d'essai) : Win n'arrivait pas à la page, et Windows agissait (menu Démarrer,
+// Win+D, Alt+Tab…). Tant qu'un tel champ a le focus, la fenêtre capte la combinaison et la retient ; elle revient
+// ici en « touches-saisies ». appliquer(t) met le modèle à jour sans redessiner le champ.
+let saisieTouchesActive = false;
+function champTouches(champ, appliquer) {
+  champ.dataset.touches = "1"; champ._appliquer = appliquer;
+  champ.addEventListener("keydown", (ev) => { const t = touchesDe(ev); if (t) { ev.preventDefault(); champ.value = t; appliquer(t); } });
+  return champ;
+}
+function signalerSaisieTouches(oui) { if (oui !== saisieTouchesActive) { saisieTouchesActive = oui; envoyer({ t: "saisie-touches", actif: oui }); } }
+document.addEventListener("focusin", (ev) => signalerSaisieTouches(!!(ev.target.dataset && ev.target.dataset.touches)));
+document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; signalerSaisieTouches(!!(a && a.dataset && a.dataset.touches)); }, 0));
+// Un champ retiré pendant qu'il avait le focus ne prévient pas : on vérifie chaque seconde.
+setInterval(() => { if (saisieTouchesActive) { const a = document.activeElement; if (!(a && a.isConnected && a.dataset && a.dataset.touches)) signalerSaisieTouches(false); } }, 1000);
+function touchesSaisies(t) {
+  const c = document.activeElement;
+  if (!(c && c.dataset && c.dataset.touches)) return;
+  c.value = t; if (c._appliquer) c._appliquer(t);
 }
 
 // Enregistrement : compte à rebours, la fenêtre devient une barre, l'agent écoute jusqu'à « Terminer ».
@@ -2111,16 +2285,11 @@ for (const id of ["f-touches-texte", "f-lancer-texte"]) $(id).addEventListener("
 $("f-retrecir-largeur").addEventListener("input", () => afficherEditeur());
 document.querySelectorAll(".ed-tete").forEach((b) => b.addEventListener("click", () => ouvrirEtape(b.dataset.etape, false)));
 const NOMS_TOUCHES = { Enter: "Entrée", Escape: "Échap", " ": "Espace", Backspace: "Retour", Delete: "Suppr", Insert: "Inser", Home: "Début", End: "Fin",
-  PageUp: "Page-haut", PageDown: "Page-bas", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite", PrintScreen: "Impr-écran" };
-$("f-touches-texte").addEventListener("keydown", (ev) => {  // la combinaison appuyée s'écrit d'elle-même
-  if (["Control", "Alt", "Shift", "Meta"].includes(ev.key)) return;
-  const special = /^F\d{1,2}$/.test(ev.key) || (ev.key in NOMS_TOUCHES && !["Backspace", "Delete", " "].includes(ev.key));
-  if (!(ev.ctrlKey || ev.altKey || ev.metaKey) && !special) return;
-  ev.preventDefault();
-  const t = []; if (ev.ctrlKey) t.push("Ctrl"); if (ev.altKey) t.push("Alt"); if (ev.shiftKey) t.push("Maj"); if (ev.metaKey) t.push("Win");
-  t.push(NOMS_TOUCHES[ev.key] || (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key));
-  ev.target.value = t.join("+"); afficherEditeur();
-});
+  PageUp: "Page-haut", PageDown: "Page-bas", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite", PrintScreen: "Impr-écran",
+  AudioVolumeUp: "Volume-haut", AudioVolumeDown: "Volume-bas", AudioVolumeMute: "Muet", MediaPlayPause: "Lecture", MediaTrackNext: "Suivant",
+  MediaTrackPrevious: "Précédent", MediaStop: "Arrêt", ContextMenu: "Menu" };
+habiller($("f-appli"));  // le menu des applications, aux couleurs de l'interface
+champTouches($("f-touches-texte"), () => afficherEditeur());  // la combinaison appuyée s'écrit d'elle-même (Win compris)
 $("s-forcer").addEventListener("click", () => { if (!doc) return; const r = reglages(), on = r.forcer_fermeture !== false; r.forcer_fermeture = !on; enregistrer(on ? "Le double pincement fermera normalement." : "Le double pincement peut de nouveau forcer la fermeture."); afficherGeneral(); });
 $("s-demarrage").addEventListener("click", () => envoyer({ t: "demarrage", actif: !etat.demarrage }));
 $("b-fen-reduire").addEventListener("click", () => envoyer({ t: "fenetre", quoi: "reduire" }));

@@ -4,7 +4,19 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+### Corrigé
+- Win+L verrouille enfin la session depuis un geste ou une macro : Windows ignore ce raccourci quand il est simulé, Doigté utilise maintenant la fonction de verrouillage de Windows.
+- Saisie d'un raccourci : la touche Win est prise en compte, et la combinaison est retenue pendant la saisie (plus de menu Démarrer, d'Alt+Tab ni d'Alt+F4 par erreur). Seuls Win+L et Ctrl+Alt+Suppr restent à Windows.
+- Enregistrement d'une macro : Win appuyé seul (menu Démarrer) devient une étape ; l'étape suivante attend que le menu soit ouvert.
+- Macro : l'application ouverte par une étape passe au premier plan avant l'étape suivante, au lieu de rester derrière.
+- Fenêtre étroite : la phrase et l'aperçu de l'éditeur et de l'assistant de macros ne passent plus par-dessus les étapes en défilant.
+- Les noms des gestes ne débordent plus de leur bouton.
+- Réduire et Fermer touchent le bord haut de la fenêtre, et Fermer épouse son coin arrondi.
+
 ### Ajouté
+- Assistant de macros : 43 actions Windows rangées en cinq catégories (son et musique, fenêtres et bureaux, captures, Windows, navigateur et documents).
+- Les étapes d'une macro se réordonnent en les glissant par leur poignée.
+- Les listes déroulantes suivent le style et le thème de l'interface.
 - Version Microsoft Store (paquet MSIX) : les mêmes programmes reconnaissent qu'ils sont installés par le Store. Le démarrage avec Windows passe par la tâche de démarrage du paquet, les mises à jour par le Store, et les données vont dans le dossier du paquet. Le mode administrateur n'existe pas dans cette version, car le Store n'accepte pas d'élévation.
 - Site public : https://kyllianff.github.io/Doigte/ et sa politique de confidentialité.
 

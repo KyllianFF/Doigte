@@ -248,6 +248,60 @@ constexpr UINT MSG_VERS_PAGE = WM_APP + 6;  // lParam : std::string* à remettre
 void versPageDepuisFil(const std::string& json) {
   PostMessageW(g_fen, MSG_VERS_PAGE, 0, reinterpret_cast<LPARAM>(new std::string(json)));
 }
+// ---- Saisie d'un raccourci ------------------------------------------------------------------------------------
+// Retour d'essai : dans un champ « touches », Win n'arrivait pas à la page et Windows agissait (menu
+// Démarrer, Win+D…), comme Alt+Tab ou Alt+F4. Tant que la page signale un champ de raccourci actif, un crochet
+// clavier capte la combinaison, l'écrit dans le champ et la retient : Windows ne la voit pas. Seules les
+// touches réservées par Windows passent quand même (Win+L, Ctrl+Alt+Suppr). Maj et les touches seules restent
+// à la page, pour écrire un raccourci à la main.
+HHOOK g_crochetTouches = nullptr;
+bool g_capCtrl = false, g_capAlt = false, g_capWin = false, g_capMaj = false, g_capWinSeul = false;
+bool toucheSpeciale(DWORD vk) {
+  return (vk >= VK_F1 && vk <= VK_F24) || vk == VK_SNAPSHOT || vk == VK_APPS || vk == VK_PAUSE ||
+         (vk >= VK_VOLUME_MUTE && vk <= VK_MEDIA_PLAY_PAUSE);
+}
+void signalerTouches(const std::string& t) { versPageDepuisFil("{\"t\":\"touches-saisies\",\"valeur\":" + jsonTexte(t) + "}"); }
+LRESULT CALLBACK crochetTouches(int code, WPARAM w, LPARAM l) {
+  auto* k = reinterpret_cast<KBDLLHOOKSTRUCT*>(l);
+  if (code != HC_ACTION || (k->flags & LLKHF_INJECTED) || GetForegroundWindow() != g_fen)
+    return CallNextHookEx(nullptr, code, w, l);
+  bool bas = w == WM_KEYDOWN || w == WM_SYSKEYDOWN;
+  DWORD vk = k->vkCode;
+  switch (vk) {
+    case VK_LCONTROL: case VK_RCONTROL: g_capCtrl = bas; if (bas) g_capWinSeul = false; return 1;
+    case VK_LMENU: case VK_RMENU: g_capAlt = bas; if (bas) g_capWinSeul = false; return 1;
+    case VK_LSHIFT: case VK_RSHIFT: g_capMaj = bas; return CallNextHookEx(nullptr, code, w, l);
+    case VK_LWIN: case VK_RWIN:
+      if (bas) {
+        if (!g_capWin) g_capWinSeul = true;
+        g_capWin = true;
+      } else {
+        g_capWin = false;
+        if (g_capWinSeul) signalerTouches("Win");
+        g_capWinSeul = false;
+      }
+      return 1;  // le menu Démarrer ne s'ouvre pas
+  }
+  if (!(g_capCtrl || g_capAlt || g_capWin || toucheSpeciale(vk))) return CallNextHookEx(nullptr, code, w, l);
+  if (bas) {
+    g_capWinSeul = false;
+    std::string nom = nomTouche(vk);
+    if (!nom.empty())
+      signalerTouches(std::string(g_capCtrl ? "Ctrl+" : "") + (g_capAlt ? "Alt+" : "") + (g_capMaj ? "Maj+" : "") +
+                      (g_capWin ? "Win+" : "") + nom);
+  }
+  return 1;
+}
+void saisieTouches(bool oui) {
+  if (oui && !g_crochetTouches) {
+    g_capCtrl = g_capAlt = g_capWin = g_capWinSeul = false;
+    g_capMaj = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    g_crochetTouches = SetWindowsHookExW(WH_KEYBOARD_LL, crochetTouches, GetModuleHandleW(nullptr), 0);
+  } else if (!oui && g_crochetTouches) {
+    UnhookWindowsHookEx(g_crochetTouches);
+    g_crochetTouches = nullptr;
+  }
+}
 bool g_majEnCours = false;
 // « Rechercher » (installer = false) ou « Installer la mise à jour » : la source est relue, puis l'installeur
 // téléchargé, vérifié et ouvert. Son propre écran demande l'accord : rien ne s'installe sans qu'on le voie.
@@ -690,6 +744,8 @@ void surMessagePage(const std::string& texte) {
     journal("encadré Geste : " + std::to_string(g_captureZone.left) + "," + std::to_string(g_captureZone.top) + " → " +
             std::to_string(g_captureZone.right) + "," + std::to_string(g_captureZone.bottom));
     majCapture();
+  } else if (t == "saisie-touches") {  // un champ de raccourci prend ou perd le focus
+    saisieTouches(m.booleen("actif", false));
   } else if (t == "applications") {
     versPage("{\"t\":\"applications\",\"liste\":" + applicationsOuvertes() + "}");
   } else if (t == "demarrage" && paquet::actif()) {  // Store : la tâche de démarrage du paquet
@@ -922,7 +978,10 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         RECT c;
         GetClientRect(h, &c);
         int bord = bordHaut(h);
-        if (pt.y < bord) return pt.x < bord * 2 ? HTTOPLEFT : pt.x > c.right - bord * 2 ? HTTOPRIGHT : HTTOP;
+        // Retour d'essai : Réduire et Fermer doivent aller jusqu'au bord haut, comme ceux de Windows (on
+        // les atteint en jetant le pointeur en haut à droite). La bande de redimensionnement s'arrête avant eux.
+        int boutons = MulDiv(2 * 46, int(GetDpiForWindow(h)), 96);
+        if (pt.y < bord && pt.x < c.right - boutons) return pt.x < bord * 2 ? HTTOPLEFT : HTTOP;
       }
       return r;
     }
@@ -1037,6 +1096,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
       DestroyWindow(h);
       return 0;
     case WM_DESTROY:
+      saisieTouches(false);
       if (g_ctrl) g_ctrl->Close();
       g_ctrl.Reset();
       g_vue.Reset();

@@ -96,7 +96,9 @@ inline bool analyserTouches(const std::string& texte, Touches& t, std::string& e
       {"up", VK_UP}, {"bas", VK_DOWN}, {"down", VK_DOWN}, {"gauche", VK_LEFT}, {"left", VK_LEFT}, {"droite", VK_RIGHT},
       {"right", VK_RIGHT}, {"impr-ecran", VK_SNAPSHOT}, {"printscreen", VK_SNAPSHOT}, {"volume-haut", VK_VOLUME_UP},
       {"volume-bas", VK_VOLUME_DOWN}, {"muet", VK_VOLUME_MUTE}, {"lecture", VK_MEDIA_PLAY_PAUSE},
-      {"suivant", VK_MEDIA_NEXT_TRACK}, {"precedent", VK_MEDIA_PREV_TRACK}};
+      {"suivant", VK_MEDIA_NEXT_TRACK}, {"precedent", VK_MEDIA_PREV_TRACK}, {"arret", VK_MEDIA_STOP}, {"stop", VK_MEDIA_STOP},
+      {"point", VK_OEM_PERIOD}, {"virgule", VK_OEM_COMMA}, {"plus", VK_OEM_PLUS}, {"moins", VK_OEM_MINUS}, {"menu", VK_APPS},
+      {"pause-attn", VK_PAUSE}};
   t = Touches{};
   std::string morceau;
   std::vector<std::string> morceaux;
@@ -135,7 +137,50 @@ inline bool analyserTouches(const std::string& texte, Touches& t, std::string& e
   return true;
 }
 
+// Le nom d'une touche tel qu'analyserTouches le relit ; vide : touche sans nom (elle ne s'écrit pas). Partagé par
+// l'enregistreur de macros (agent) et la saisie d'un raccourci (fenêtre de réglages).
+inline std::string nomTouche(DWORD vk) {
+  if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, char(vk));
+  if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return std::string(1, char('0' + vk - VK_NUMPAD0));
+  if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
+  switch (vk) {
+    case VK_RETURN: return "Entrée";
+    case VK_ESCAPE: return "Échap";
+    case VK_TAB: return "Tab";
+    case VK_SPACE: return "Espace";
+    case VK_BACK: return "Retour";
+    case VK_DELETE: return "Suppr";
+    case VK_INSERT: return "Inser";
+    case VK_HOME: return "Début";
+    case VK_END: return "Fin";
+    case VK_PRIOR: return "Page-haut";
+    case VK_NEXT: return "Page-bas";
+    case VK_UP: return "Haut";
+    case VK_DOWN: return "Bas";
+    case VK_LEFT: return "Gauche";
+    case VK_RIGHT: return "Droite";
+    case VK_SNAPSHOT: return "Impr-écran";
+    case VK_VOLUME_UP: return "Volume-haut";
+    case VK_VOLUME_DOWN: return "Volume-bas";
+    case VK_VOLUME_MUTE: return "Muet";
+    case VK_MEDIA_PLAY_PAUSE: return "Lecture";
+    case VK_MEDIA_NEXT_TRACK: return "Suivant";
+    case VK_MEDIA_PREV_TRACK: return "Précédent";
+    case VK_MEDIA_STOP: return "Arrêt";
+    case VK_OEM_PERIOD: return "Point";
+    case VK_OEM_COMMA: return "Virgule";
+    case VK_OEM_PLUS: case VK_ADD: return "Plus";
+    case VK_OEM_MINUS: case VK_SUBTRACT: return "Moins";
+    case VK_APPS: return "Menu";
+    case VK_PAUSE: return "Pause-attn";
+    default: return "";
+  }
+}
+
 inline bool envoyerTouches(const Touches& t) {
+  // Win+L : Windows ignore ce raccourci quand un programme le simule (retour d'essai : « rien ne se
+  // passe »). La fonction faite pour ça verrouille la session de la même façon.
+  if (t.touche == 'L' && t.modificateurs.size() == 1 && t.modificateurs[0] == VK_LWIN) return LockWorkStation() != FALSE;
   auto etendue = [](WORD vk) {
     return vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT || vk == VK_INSERT || vk == VK_DELETE ||
            vk == VK_HOME || vk == VK_END || vk == VK_PRIOR || vk == VK_NEXT || vk == VK_LWIN;
