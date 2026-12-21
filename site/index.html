@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doigté · des gestes à plusieurs doigts pour vos fenêtres Windows</title>
+<meta name="description" content="Doigté ajoute au pavé tactile de Windows 11 des gestes qui agissent là où ils commencent : pincer sur une barre de titre ferme la fenêtre, glisser vers le haut l'agrandit. Gratuit, local, signé.">
+<meta property="og:title" content="Doigté · vos fenêtres obéissent à vos doigts">
+<meta property="og:description" content="Des gestes à plusieurs doigts sur le pavé tactile de Windows 11, selon l'endroit où ils commencent. Gratuit, licence MIT.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="doigte.svg" type="image/svg+xml">
+<style>
+:root{
+  --sol:#F3F4F6;--sol2:#E9EBEF;--surface:#FFFFFF;--surface2:#F7F8FA;--ligne:rgba(17,19,24,.08);--ligne-forte:rgba(17,19,24,.14);
+  --texte:#111318;--texte2:#535B68;--accent:#2563EB;--accent-texte:#FFFFFF;--accent-doux:rgba(37,99,235,.10);
+  --corail:#FF5B45;--corail-halo:rgba(255,91,69,.22);--bureau1:#DCE6F7;--bureau2:#EEF2F9;--fen:#FFFFFF;--fen-titre:#F3F4F6;--barre:#E6E9EF;
+  --ombre:0 1px 2px rgba(17,19,24,.06),0 18px 40px -24px rgba(17,19,24,.35);--mono:"Cascadia Code","Cascadia Mono",Consolas,monospace;
+  --courbe:cubic-bezier(.2,0,0,1);--titre:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --sol:#0D0F14;--sol2:#12151C;--surface:#161920;--surface2:#1B1F28;--ligne:rgba(236,238,242,.07);--ligne-forte:rgba(236,238,242,.13);
+  --texte:#ECEEF2;--texte2:#9EA6B3;--accent:#4F83F1;--accent-texte:#0D0F14;--accent-doux:rgba(79,131,241,.14);
+  --bureau1:#26344F;--bureau2:#141A26;--fen:#1F232C;--fen-titre:#262B35;--barre:#181C24;
+  --ombre:0 1px 2px rgba(0,0,0,.4),0 22px 48px -22px rgba(0,0,0,.75);
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--sol);color:var(--texte);font:16px/1.55 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased;caret-color:var(--accent)}
+::selection{background:var(--accent-doux);color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+::-webkit-scrollbar{width:12px}::-webkit-scrollbar-thumb{background:var(--ligne-forte);border-radius:8px;border:3px solid var(--sol)}::-webkit-scrollbar-track{background:var(--sol)}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+h1,h2,h3{font-family:var(--titre);margin:0;text-wrap:balance;letter-spacing:-.02em}
+p{margin:0}
+svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.largeur{max-width:1220px;margin:0 auto;padding:0 28px}
+
+/* En-tête */
+header.haut{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--sol) 88%,transparent);border-bottom:1px solid var(--ligne);backdrop-filter:saturate(1.4) blur(14px)}
+header.haut .largeur{display:flex;align-items:center;gap:28px;height:60px}
+.marque{display:flex;align-items:center;gap:10px;font-family:var(--titre);font-weight:650;font-size:18px;color:var(--texte);text-decoration:none}
+.marque img{width:28px;height:28px;border-radius:7px}
+nav.liens{display:flex;gap:22px;margin-left:auto}
+nav.liens a{color:var(--texte2);text-decoration:none;font-size:14.5px}
+nav.liens a:hover{color:var(--texte)}
+.btn{display:inline-flex;align-items:center;gap:10px;border-radius:8px;padding:10px 18px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--ligne-forte);color:var(--texte);background:var(--surface);transition:background-color .15s var(--courbe),transform .15s var(--courbe)}
+.btn:hover{background:var(--surface2)}
+.btn.prim{background:var(--accent);color:var(--accent-texte);border-color:transparent}
+.btn.prim:hover{background:color-mix(in srgb,var(--accent) 88%,var(--texte))}
+.btn:active{transform:translateY(1px)}
+header .btn{padding:7px 14px;font-size:14px}
+
+/* Premier écran : le texte, et la scène où les gestes se font */
+.ouverture{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:56px;align-items:center;padding-top:56px;padding-bottom:72px}
+.ouverture h1{font-size:clamp(2.5rem,4.4vw,4.1rem);line-height:1.04;font-weight:650;letter-spacing:-.035em}
+.ouverture .chapeau{font-size:clamp(1.05rem,1.35vw,1.2rem);color:var(--texte2);margin-top:22px;max-width:34em}
+.ouverture .chapeau b{color:var(--texte);font-weight:600}
+.telecharger{margin-top:34px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
+.telecharger .btn.prim{padding:14px 22px;font-size:16.5px}
+.meta{width:100%;font-size:13.5px;color:var(--texte2);font-variant-numeric:tabular-nums}
+.meta b{color:var(--texte);font-weight:600}
+.condition{margin-top:28px;display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--texte2);max-width:36em}
+.condition svg{color:var(--texte2);margin-top:1px}
+
+/* La scène : un écran, le pavé dessous, la phrase de la règle */
+.scene{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ecran{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;border:1px solid var(--ligne-forte);box-shadow:var(--ombre);
+  background:radial-gradient(120% 90% at 78% 12%,var(--bureau1),var(--bureau2) 62%)}
+.taches{position:absolute;left:0;right:0;bottom:0;height:9%;background:var(--barre);border-top:1px solid var(--ligne);display:flex;justify-content:center;align-items:center;gap:7px}
+.taches i{width:5.2%;max-width:22px;aspect-ratio:1;border-radius:5px;background:color-mix(in srgb,var(--texte) 18%,transparent)}
+.taches i.appli{background:var(--accent);opacity:.85}
+.fen{position:absolute;border-radius:9px;background:var(--fen);border:1px solid var(--ligne-forte);box-shadow:0 14px 34px -14px rgba(0,0,0,.45);overflow:hidden;
+  transition:left .5s var(--courbe),top .5s var(--courbe),width .5s var(--courbe),height .5s var(--courbe),opacity .35s var(--courbe)}
+.fen .titre{height:max(18px,7.5%);min-height:18px;max-height:30px;background:var(--fen-titre);display:flex;align-items:center;justify-content:space-between;padding:0 0 0 10px;font-size:11px;color:var(--texte2);transition:box-shadow .25s var(--courbe),background-color .25s var(--courbe)}
+.fen .titre.vise{background:color-mix(in srgb,var(--accent) 22%,var(--fen-titre));box-shadow:inset 0 0 0 1.5px var(--accent)}
+.fen .titre > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fen .titre .boutons{display:flex;height:100%;flex:none}
+.fen .titre .boutons span{width:28px;display:grid;place-items:center}
+.fen .titre .boutons svg{width:9px;height:9px;stroke:currentColor;stroke-width:1.2;fill:none}
+.fen .corps{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.fen .corps i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--texte) 11%,transparent)}
+.pointeur{position:absolute;width:15px;height:21px;transform:translate(-2px,-2px);transition:left .45s var(--courbe),top .45s var(--courbe);filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));z-index:3}
+.bulle{position:absolute;z-index:4;display:flex;align-items:center;gap:7px;padding:6px 11px 6px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--ligne-forte);
+  box-shadow:0 8px 22px -10px rgba(0,0,0,.5);font-size:12.5px;font-weight:600;white-space:nowrap;transform:translate(-50%,-150%) scale(.9);opacity:0;transition:opacity .2s var(--courbe),transform .25s var(--courbe)}
+.bulle.vue{opacity:1;transform:translate(-50%,-150%) scale(1)}
+.bulle svg{width:16px;height:16px;color:var(--accent)}
+.pave{position:relative;align-self:center;width:66%;aspect-ratio:16/9.2;border-radius:22px;border:1px solid var(--ligne-forte);background-color:var(--surface);
+  background-image:linear-gradient(var(--ligne) 1px,transparent 1px),linear-gradient(90deg,var(--ligne) 1px,transparent 1px);background-size:9% 14%;background-position:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),var(--ombre)}
+.doigt{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--corail);box-shadow:0 0 0 7px var(--corail-halo);opacity:0;
+  transition:left .55s var(--courbe),top .55s var(--courbe),opacity .2s var(--courbe),transform .2s var(--courbe);transform:scale(.6)}
+.doigt.pose{opacity:1;transform:scale(1)}
+.etat{position:absolute;left:16px;bottom:12px;font-size:12px;color:var(--texte2);display:flex;gap:6px;align-items:center}
+.etat i{width:7px;height:7px;border-radius:50%;background:var(--texte2);transition:background-color .2s}
+.etat.actif i{background:var(--corail)}
+.regle{font-size:15.5px;color:var(--texte2);min-height:2.6em;text-align:center}
+.regle b{color:var(--texte);font-weight:600}
+.regle .action{color:var(--accent)}
+.commandes{display:flex;justify-content:center;gap:6px}
+.commandes button{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;border:1px solid var(--ligne);background:var(--surface);color:var(--texte);cursor:pointer}
+.commandes button:hover{background:var(--surface2)}
+.commandes svg{width:16px;height:16px}
+
+/* Sections */
+section{padding:96px 0;border-top:1px solid var(--ligne)}
+section h2{font-size:clamp(1.9rem,3vw,2.8rem);line-height:1.1;font-weight:650;letter-spacing:-.03em;max-width:20em}
+section .intro{font-size:1.1rem;color:var(--texte2);margin-top:18px;max-width:38em}
+
+/* Les endroits : une carte de l'écran, annotée */
+.carte-ecran{margin-top:48px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:40px;align-items:center}
+.plan{position:relative;aspect-ratio:16/10;border-radius:14px;border:1px solid var(--ligne-forte);background:radial-gradient(120% 90% at 78% 12%,var(--bureau1),var(--bureau2) 62%);overflow:hidden;box-shadow:var(--ombre)}
+.plan .z{position:absolute;border-radius:6px;transition:box-shadow .2s var(--courbe),background-color .2s var(--courbe)}
+.plan .z.titre{left:12%;top:12%;width:52%;height:7%;background:var(--fen-titre)}
+.plan .z.fenetre{left:12%;top:19%;width:52%;height:52%;background:var(--fen);border-radius:0 0 8px 8px}
+.plan .z.taches{left:0;bottom:0;width:100%;height:9%;background:var(--barre);border-radius:0}
+.plan .z.bureau{left:70%;top:16%;width:24%;height:56%;background:transparent;border:1.5px dashed color-mix(in srgb,var(--texte) 25%,transparent)}
+.plan .z.allume{box-shadow:inset 0 0 0 2px var(--accent);background-color:color-mix(in srgb,var(--accent) 18%,var(--fen-titre))}
+.plan .z.bureau.allume{background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:var(--accent)}
+.legende-zones{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.legende-zones li{padding:16px 0;border-bottom:1px solid var(--ligne);cursor:default}
+.legende-zones li:first-child{border-top:1px solid var(--ligne)}
+.legende-zones h3{font-size:1.05rem;font-weight:650;display:flex;align-items:center;gap:10px}
+.legende-zones h3 svg{color:var(--accent)}
+.legende-zones p{color:var(--texte2);font-size:14.5px;margin-top:4px}
+.legende-zones li:hover h3,.legende-zones li.allume h3{color:var(--accent)}
+
+/* La procession : la scène reste, les gestes défilent */
+.procession{margin-top:48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);gap:56px;align-items:start}
+.procession .scene{position:sticky;top:96px}
+.gestes{list-style:none;margin:0;padding:0}
+.gestes li{padding:26px 0 26px 22px;border-left:2px solid var(--ligne);min-height:30vh;display:flex;flex-direction:column;justify-content:center;transition:border-color .25s var(--courbe)}
+.gestes li h3{font-size:1.35rem;font-weight:650;color:var(--texte2);transition:color .25s var(--courbe)}
+.gestes li p{color:var(--texte2);margin-top:8px;max-width:28em}
+.gestes li .ou{font-size:13px;color:var(--texte2);margin-top:12px;display:flex;align-items:center;gap:8px}
+.gestes li.joue{border-left-color:var(--accent)}
+.gestes li.joue h3{color:var(--texte)}
+
+/* Créer ses gestes : la vraie fenêtre de réglages */
+.creer{margin-top:48px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:48px;align-items:center}
+.capture{border-radius:12px;overflow:hidden;border:1px solid var(--ligne-forte);box-shadow:var(--ombre);background:#0D0F14}
+.capture img{display:block;width:100%;height:auto}
+.capture figcaption{font-size:12.5px;color:var(--texte2);padding:10px 14px;background:var(--surface);border-top:1px solid var(--ligne)}
+.vocabulaire{display:flex;flex-direction:column;gap:22px}
+.vocabulaire dt{font-weight:650;font-family:var(--titre);font-size:1.05rem}
+.vocabulaire dd{margin:4px 0 0;color:var(--texte2);font-size:15px}
+
+/* Confiance : un registre, pas des cartes */
+.registre{margin-top:48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px}
+.registre > div{padding:26px 0;border-top:1px solid var(--ligne);display:grid;grid-template-columns:28px 1fr;gap:4px 14px;align-items:start}
+.registre svg{color:var(--accent);margin-top:3px}
+.registre h3{font-size:1.1rem;font-weight:650}
+.registre p{grid-column:2;color:var(--texte2);font-size:15px}
+.commande{grid-column:1/-1;margin-top:12px;display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--ligne);border-radius:10px;padding:10px 10px 10px 14px}
+.commande code{font-family:var(--mono);font-size:12.5px;color:var(--texte);overflow-x:auto;white-space:nowrap;flex:1;scrollbar-width:thin}
+.commande button{border:1px solid var(--ligne);background:var(--surface2);color:var(--texte);border-radius:7px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;flex:none}
+kbd{font-family:var(--mono);font-size:.82em;padding:2px 6px;border-radius:5px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--texte)}
+.smartscreen{margin-top:40px;display:flex;gap:14px;align-items:flex-start;padding:18px 20px;border-radius:12px;background:var(--surface);border:1px solid var(--ligne);max-width:54em}
+.smartscreen svg{color:#D97706;margin-top:2px}
+.smartscreen p{color:var(--texte2);font-size:15px}
+.smartscreen b{color:var(--texte)}
+
+/* Bêta et fin */
+.beta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end}
+.beta .actions{display:flex;gap:12px;flex-wrap:wrap}
+.final{padding:96px 0 104px;border-top:1px solid var(--ligne);text-align:center}
+.final h2{margin:0 auto;font-size:clamp(2rem,3.6vw,3.2rem)}
+.final .telecharger{justify-content:center}
+.final .meta{text-align:center}
+footer{border-top:1px solid var(--ligne);padding:28px 0 40px;font-size:13.5px;color:var(--texte2)}
+footer .largeur{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+footer nav{display:flex;gap:18px;margin-left:auto}
+footer a{color:var(--texte2)}
+
+@media (max-width:980px){
+  .ouverture,.carte-ecran,.procession,.creer,.beta{grid-template-columns:1fr}
+  .ouverture{gap:40px;padding-top:36px}
+  .procession .scene{position:static}
+  .gestes li{min-height:auto}
+  .registre{grid-template-columns:1fr}
+  nav.liens{display:none}
+}
+@media (max-width:560px){
+  .largeur{padding:0 18px}
+  section{padding:68px 0}
+  .pave{width:84%}
+  header .btn span{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .fen,.doigt,.pointeur,.bulle,.btn{transition:none}
+}
+</style>
+</head>
+<body>
+<header class="haut">
+  <div class="largeur">
+    <a class="marque" href="#"><img src="doigte.svg" alt="">Doigté</a>
+    <nav class="liens" aria-label="Sections">
+      <a href="#endroits">Les endroits</a>
+      <a href="#gestes">Les gestes</a>
+      <a href="#confiance">Confiance</a>
+      <a href="#beta">Bêta</a>
+      <a href="https://github.com/KyllianFF/Doigte">GitHub</a>
+    </nav>
+    <a class="btn prim lien-telecharger" href="https://github.com/KyllianFF/Doigte/releases/latest/download/DoigteInstallation.exe" aria-label="Télécharger Doigté"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15"/><path d="M7.5 11L12 15.5L16.5 11"/><path d="M5 19.5H19"/></svg><span>Télécharger</span></a>
+  </div>
+</header>
+
+<main>
+  <div class="largeur ouverture">
+    <div>
+      <h1>Vos fenêtres obéissent à vos doigts.</h1>
+      <p class="chapeau">Doigté ajoute au pavé tactile de Windows 11 des gestes qui agissent <b>là où ils commencent</b> : pincer sur une barre de titre ferme cette fenêtre, glisser vers le haut l'agrandit, glisser sur la barre des tâches la rouvre.</p>
+      <div class="telecharger">
+        <a class="btn prim lien-telecharger" href="https://github.com/KyllianFF/Doigte/releases/latest/download/DoigteInstallation.exe"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15"/><path d="M7.5 11L12 15.5L16.5 11"/><path d="M5 19.5H19"/></svg>Télécharger pour Windows 11</a>
+        <a class="btn" href="https://github.com/KyllianFF/Doigte">Code source</a>
+        <p class="meta" data-meta>Gratuit · licence MIT · installeur signé par la clé du projet</p>
+      </div>
+      <p class="condition"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.6C11 3.4 13 3.4 13.7 4.6L20.8 17C21.5 18.2 20.6 19.7 19.2 19.7H4.8C3.4 19.7 2.5 18.2 3.2 17Z"/><path d="M12 9.5V13.5"/><path d="M12 16.5H12.01"/></svg>
+        <span>Il faut un pavé tactile de précision (Paramètres › Bluetooth et appareils › Pavé tactile). Doigté est en bêta : testé pour l'instant sur un seul modèle de portable.</span></p>
+    </div>
+    <div class="scene" data-scene="boucle" aria-label="Démonstration : des gestes au pavé tactile et leur effet sur une fenêtre"></div>
+  </div>
+
+  <section id="endroits">
+    <div class="largeur">
+      <h2>Le même geste, ailleurs, fait autre chose.</h2>
+      <p class="intro">Doigté regarde ce qu'il y a sous le pointeur quand vos doigts se posent. À deux doigts, il n'agit que sur les endroits précis : partout ailleurs, deux doigts servent toujours à défiler et à zoomer.</p>
+      <div class="carte-ecran">
+        <div class="plan" aria-hidden="true">
+          <div class="z fenetre" data-zone="appli"></div>
+          <div class="z titre" data-zone="titre"></div>
+          <div class="z bureau" data-zone="bureau"></div>
+          <div class="z taches" data-zone="taches"></div>
+        </div>
+        <ul class="legende-zones">
+          <li data-zone="titre"><h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9H21"/></svg>Sur la barre de titre</h3><p>Agrandir, réduire, ancrer à gauche ou à droite, plein écran, fermer. Le double pincement force la fermeture d'une application bloquée.</p></li>
+          <li data-zone="taches"><h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15H21"/></svg>Sur la barre des tâches</h3><p>Sur le bouton d'une application : glisser vers le haut la rouvre, pincer la ferme.</p></li>
+          <li data-zone="bureau"><h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7.5 8.5H9.5M7.5 13H9.5M12.5 8.5H14.5"/></svg>Sur le bureau</h3><p>Vos propres gestes, quand aucune fenêtre n'est dessous.</p></li>
+          <li data-zone="appli"><h3><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9H17M7 12.5H14M7 16H11"/></svg>Dans les applications</h3><p>À trois doigts et plus : un raccourci pour Outlook, une macro pour votre éditeur, un geste pour tout le reste.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="gestes">
+    <div class="largeur">
+      <h2>Sept gestes, prêts dès l'installation.</h2>
+      <p class="intro">Faites défiler : chaque geste se joue sur la scène. Refaire le même geste rend la taille d'avant.</p>
+      <div class="procession">
+        <div class="scene" data-scene="procession" aria-label="Démonstration du geste sélectionné"></div>
+        <ol class="gestes" data-gestes></ol>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="largeur">
+      <h2>Vos gestes s'écrivent en phrases.</h2>
+      <p class="intro">Chaque règle se lit comme vous la diriez : « Sur la barre de titre, quand je glisse vers le haut à deux doigts, alors agrandir ». Pour en créer une, faites le geste sur le pavé : Doigté le reconnaît.</p>
+      <div class="creer">
+        <figure class="capture" style="margin:0">
+          <img src="img/editeur.png" alt="L'éditeur de geste de Doigté : à gauche l'aperçu animé, à droite les étapes Où, Geste et Action, avec les moitiés et les quarts d'écran à cliquer." width="1164" height="808" loading="lazy">
+          <figcaption>La fenêtre de réglages de Doigté, en sombre.</figcaption>
+        </figure>
+        <dl class="vocabulaire">
+          <div><dt>Deux à cinq doigts</dt><dd>Glisser dans huit directions, pincer, écarter, double pincement, toucher, toucher long.</dd></div>
+          <div><dt>Des actions de fenêtre</dt><dd>Moitiés, quarts, centrer, rétrécir en colonne de lecture, agrandir, plein écran, fermer.</dd></div>
+          <div><dt>Le reste de Windows</dt><dd>Un raccourci clavier, un programme, une adresse web, ou une macro montrée une fois au clavier et en cliquant.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="confiance">
+    <div class="largeur">
+      <h2>Rien ne se fait dans votre dos.</h2>
+      <div class="registre">
+        <div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5L10 17.5L19 7"/></svg><h3>Gratuit et ouvert</h3><p>Licence MIT. Le code, les versions et leur historique sont sur GitHub.</p></div>
+        <div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20H15M12 16V20"/></svg><h3>Tout reste sur votre PC</h3><p>Rien n'est envoyé. La seule connexion vérifie s'il existe une nouvelle version. Les journaux ne contiennent jamais le titre de vos fenêtres.</p></div>
+        <div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V18"/><path d="M15 6V18"/></svg><h3>Une sortie, toujours</h3><p><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Échap</kbd> met tous les gestes en pause, depuis n'importe où. Une bulle annonce chaque action avant qu'elle n'agisse.</p></div>
+        <div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7H19M5 12H13M5 17H10"/><path d="M16 14L18 16L21.5 12.5"/></svg><h3>Jamais de perte</h3><p>Si une fenêtre demande « Enregistrer les modifications ? », fermer ou forcer ramène cette question devant, et ne ferme rien.</p></div>
+        <div style="grid-column:1/-1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5C8.5 5.6 10.1 4 12 4C13.9 4 15.5 5.6 15.5 7.5V10.5"/></svg><h3>Chaque version est signée</h3>
+          <p>Les mises à jour ne s'installent que si leur signature correspond à la clé du projet. Vous pouvez vérifier vous-même un téléchargement avec la <a href="https://github.com/KyllianFF/Doigte/blob/main/cles/doigte-publique.pem">clé publique</a> et le fichier <code>.sig</code> de la release :</p>
+          <div class="commande"><code id="cmd-verif">openssl dgst -sha256 -verify doigte-publique.pem -signature DoigteInstallation.exe.sig DoigteInstallation.exe</code><button type="button" data-copier="cmd-verif">Copier</button></div>
+        </div>
+      </div>
+      <div class="smartscreen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.6C11 3.4 13 3.4 13.7 4.6L20.8 17C21.5 18.2 20.6 19.7 19.2 19.7H4.8C3.4 19.7 2.5 18.2 3.2 17Z"/><path d="M12 9.5V13.5"/><path d="M12 16.5H12.01"/></svg>
+        <p><b>Windows SmartScreen vous avertira au premier lancement.</b> Doigté n'a pas de certificat de signature payant : vérifiez le fichier ci-dessus, puis choisissez « Informations complémentaires › Exécuter quand même ».</p></div>
+    </div>
+  </section>
+
+  <section id="beta">
+    <div class="largeur beta">
+      <div>
+        <h2>Doigté est en bêta. Aidez-le à en sortir.</h2>
+        <p class="intro">Il sort de bêta quand cinq tests (veille, mise à jour du pilote du pavé, barres de titre, plusieurs écrans, aucune perte de données) passent sur trois marques de PC. Pour l'instant, un seul portable les a vus.</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="https://github.com/KyllianFF/Doigte/blob/main/docs/BETA.md">Le protocole de test</a>
+        <a class="btn" href="https://github.com/KyllianFF/Doigte/issues/new?template=beta.yml">Envoyer un rapport</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="final">
+    <div class="largeur">
+      <h2>Essayez un pincement sur une barre de titre.</h2>
+      <div class="telecharger">
+        <a class="btn prim lien-telecharger" href="https://github.com/KyllianFF/Doigte/releases/latest/download/DoigteInstallation.exe"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15"/><path d="M7.5 11L12 15.5L16.5 11"/><path d="M5 19.5H19"/></svg>Télécharger pour Windows 11</a>
+        <p class="meta" data-meta>Gratuit · licence MIT · installeur signé par la clé du projet</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="largeur">
+    <span>© 2026 KyllianFF · licence MIT</span>
+    <nav aria-label="Liens">
+      <a href="https://github.com/KyllianFF/Doigte">GitHub</a>
+      <a href="https://github.com/KyllianFF/Doigte/releases">Versions</a>
+      <a href="https://github.com/KyllianFF/Doigte/blob/main/SECURITY.md">Sécurité</a>
+      <a href="https://github.com/KyllianFF/Doigte/blob/main/CONTRIBUTING.md">Contribuer</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+// Les gestes de départ de Doigté, tels que l'application les installe. Positions en % de l'écran (la barre des
+// tâches occupe le bas, 9 %) et mouvements des doigts en % du pavé.
+const NORMALE = [18, 13, 50, 56];
+const GESTES = [
+  { nom: "Agrandir", zone: "titre", geste: "glisser vers le haut", doigts: 2, action: "agrandir", ic: "agrandir", mvt: [0, -30], vers: [0, 0, 100, 91],
+    texte: "Glissez vers le haut sur la barre de titre. Refaites-le : la fenêtre reprend sa taille d'avant." },
+  { nom: "Réduire", zone: "titre", geste: "glisser vers le bas", doigts: 2, action: "réduire", ic: "reduire", mvt: [0, 30], vers: [46, 92, 8, 5], cache: true,
+    texte: "Glissez vers le bas : la fenêtre rejoint la barre des tâches." },
+  { nom: "Ancrer à gauche", zone: "titre", geste: "glisser à gauche", doigts: 2, action: "ancrer à gauche", ic: "ancrer-gauche", mvt: [-30, 0], vers: [0, 0, 50, 91],
+    texte: "La moitié gauche de l'écran où se trouve la fenêtre. Les quatre quarts et le centre s'ajoutent en une règle." },
+  { nom: "Ancrer à droite", zone: "titre", geste: "glisser à droite", doigts: 2, action: "ancrer à droite", ic: "ancrer-droite", mvt: [30, 0], vers: [50, 0, 50, 91],
+    texte: "La moitié droite. Glisser de nouveau à droite rend la taille d'avant." },
+  { nom: "Plein écran", zone: "titre", geste: "écarter", doigts: 2, action: "plein écran", ic: "plein-ecran", ecart: 34, vers: [0, 0, 100, 100],
+    texte: "Écartez deux doigts : F11, pour les navigateurs, les lecteurs vidéo, le terminal. Pincer en haut de l'écran en sort." },
+  { nom: "Fermer", zone: "titre", geste: "pincer", doigts: 2, action: "fermer", ic: "fermer", ecart: 4, ferme: true,
+    texte: "Pincez : la fenêtre se ferme normalement, comme avec la croix. Si elle demande d'enregistrer, la question reste." },
+  { nom: "Rouvrir", zone: "taches", geste: "glisser vers le haut", doigts: 2, action: "rouvrir la fenêtre", ic: "rouvrir", mvt: [0, -30], depuis: [46, 92, 8, 5], vers: NORMALE,
+    texte: "Sur le bouton d'une application, dans la barre des tâches : sa fenêtre revient devant." }];
+const ICONES = {
+  agrandir: '<rect x="8" y="4" width="12" height="12" rx="2"/><path d="M4 10V18C4 19.1 4.9 20 6 20H14"/>',
+  reduire: '<path d="M5 19H19"/><path d="M12 4V14"/><path d="M8 10.5L12 14.5L16 10.5"/>',
+  "ancrer-gauche": '<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="3" y="5" width="9" height="14" rx="2.5" fill="currentColor"/>',
+  "ancrer-droite": '<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="5" width="9" height="14" rx="2.5" fill="currentColor"/>',
+  "plein-ecran": '<path d="M4 9V4H9"/><path d="M15 4H20V9"/><path d="M20 15V20H15"/><path d="M9 20H4V15"/>',
+  fermer: '<path d="M6 6L18 18"/><path d="M18 6L6 18"/>',
+  rouvrir: '<path d="M5.5 13C5.5 16.6 8.4 19.5 12 19.5C15.6 19.5 18.5 16.6 18.5 13C18.5 9.4 15.6 6.5 12 6.5H8"/><path d="M10.5 3.5L7.5 6.5L10.5 9.5"/>',
+  "zone-titre": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9H21"/>', "zone-taches": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15H21"/>',
+  pause: '<path d="M9 6V18"/><path d="M15 6V18"/>', lecture: '<path d="M8 5.5L18.5 12L8 18.5Z"/>',
+  prec: '<path d="M15 5L8 12L15 19"/>', suiv: '<path d="M9 5L16 12L9 19"/>' };
+const svg = (nom, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nom]}</svg>`;
+const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Une scène : l'écran, la fenêtre, le pointeur, la bulle, le pavé et ses doigts, la phrase. Une seule ligne de temps
+// la commande, comme une manivelle : poser, bouger, agir, lever.
+function creerScene(racine, avecCommandes) {
+  racine.innerHTML = `
+    <div class="ecran">
+      <div class="fen"><div class="titre"><span>Rapport annuel.docx</span><span class="boutons"><span><svg viewBox="0 0 10 10"><path d="M1 5.5H9"/></svg></span><span><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5"/></svg></span></span></div>
+        <div class="corps"><i style="width:72%"></i><i style="width:56%"></i><i style="width:84%"></i><i style="width:44%"></i><i style="width:66%"></i></div></div>
+      <svg class="pointeur" viewBox="0 0 15 21" aria-hidden="true"><path d="M1 1L1 17L5.2 13.2L8 19.5L10.6 18.3L7.8 12.2L13.5 12Z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      <div class="bulle" role="status"></div>
+      <div class="taches"><i></i><i></i><i class="appli"></i><i></i><i></i></div>
+    </div>
+    <div class="pave" aria-hidden="true"><span class="doigt"></span><span class="doigt"></span><span class="etat"><i></i><span>Pavé tactile</span></span></div>
+    <p class="regle" aria-live="polite"></p>
+    ${avecCommandes ? `<div class="commandes"><button type="button" data-c="prec" aria-label="Geste précédent">${svg("prec")}</button><button type="button" data-c="pause" aria-label="Mettre en pause">${svg("pause")}</button><button type="button" data-c="suiv" aria-label="Geste suivant">${svg("suiv")}</button></div>` : ""}`;
+  const q = (s) => racine.querySelector(s);
+  const fen = q(".fen"), titre = q(".titre"), pointeur = q(".pointeur"), bulle = q(".bulle"), doigts = racine.querySelectorAll(".doigt"),
+    etat = q(".etat"), regle = q(".regle"), appli = q(".taches .appli");
+  const place = (el, [x, y, w, h]) => Object.assign(el.style, { left: x + "%", top: y + "%", width: w + "%", height: h + "%" });
+  const point = (el, x, y) => Object.assign(el.style, { left: x + "%", top: y + "%" });
+  let minuteurs = [], indice = 0, enBoucle = false, enPause = false;
+  const apres = (ms, f) => minuteurs.push(setTimeout(f, reduit ? 0 : ms));
+  const dire = (t) => { etat.lastElementChild.textContent = t; };
+
+  function jouer(i) {
+    minuteurs.forEach(clearTimeout); minuteurs = [];
+    indice = (i + GESTES.length) % GESTES.length;
+    const g = GESTES[indice], depart = g.depuis || NORMALE;
+    regle.innerHTML = `Sur <b>${g.zone === "titre" ? "la barre de titre" : "la barre des tâches"}</b>, quand je fais <b>${g.geste} à ${g.doigts} doigts</b>, alors <b class="action">${g.action}</b>`;
+    fen.style.transition = "none"; place(fen, depart); fen.style.opacity = g.depuis ? "0" : "1"; void fen.offsetWidth; fen.style.transition = "";
+    titre.classList.toggle("vise", g.zone === "titre"); appli.style.outline = g.zone === "taches" ? "2px solid var(--accent)" : "";
+    const vise = g.zone === "taches" ? [50, 95.5] : [depart[0] + depart[2] * .56, depart[1] + 3];
+    point(pointeur, vise[0], vise[1]);
+    bulle.classList.remove("vue"); bulle.innerHTML = svg(g.ic) + `<span>${g.action[0].toUpperCase() + g.action.slice(1)}</span>`;
+    point(bulle, vise[0], vise[1]);
+    // Les doigts : posés au centre du pavé, côte à côte (écartés pour un pincement, serrés pour écarter).
+    const e0 = g.ecart != null ? (g.ecart < 10 ? 30 : 6) : 12, cx = 50 - (g.mvt ? g.mvt[0] / 2 : 0), cy = 52 - (g.mvt ? g.mvt[1] / 2 : 0);
+    doigts.forEach((d, k) => { d.style.transition = "none"; point(d, cx + (k ? e0 : -e0) / 2, cy); d.classList.remove("pose"); void d.offsetWidth; d.style.transition = ""; });
+    etat.classList.remove("actif"); dire("Pavé tactile");
+    apres(350, () => { doigts.forEach((d) => d.classList.add("pose")); etat.classList.add("actif"); dire("Deux doigts posés"); });
+    apres(800, () => {
+      if (g.mvt) { doigts.forEach((d, k) => point(d, cx + g.mvt[0] + (k ? e0 : -e0) / 2, cy + g.mvt[1])); dire("Ils glissent"); }
+      else { doigts.forEach((d, k) => point(d, cx + (k ? g.ecart : -g.ecart) / 2, cy)); dire(g.ecart < 10 ? "Ils pincent" : "Ils s'écartent"); }
+    });
+    apres(1350, () => {
+      bulle.classList.add("vue");
+      if (g.ferme) { fen.style.opacity = "0"; }
+      else { place(fen, g.vers); fen.style.opacity = g.cache ? "0" : "1"; }
+    });
+    apres(1950, () => { doigts.forEach((d) => d.classList.remove("pose")); etat.classList.remove("actif"); dire("Levés : c'est fait"); bulle.classList.remove("vue"); });
+    if (enBoucle && !enPause && !reduit) apres(3300, () => jouer(indice + 1));
+  }
+  function boucle(oui) { enBoucle = oui; if (oui && !enPause) jouer(indice); else minuteurs.forEach(clearTimeout); }
+  if (avecCommandes) racine.querySelector(".commandes").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.c === "pause") {
+      enPause = !enPause; b.innerHTML = svg(enPause ? "lecture" : "pause"); b.setAttribute("aria-label", enPause ? "Reprendre" : "Mettre en pause");
+      if (!enPause) jouer(indice + 1); else minuteurs.forEach(clearTimeout);
+    } else jouer(indice + (b.dataset.c === "suiv" ? 1 : -1));
+  });
+  return { jouer, boucle, get indice() { return indice; } };
+}
+
+// La scène d'ouverture tourne en boucle quand elle est visible.
+const ouverture = creerScene(document.querySelector('[data-scene="boucle"]'), true);
+ouverture.jouer(0);
+new IntersectionObserver(([e]) => ouverture.boucle(e.isIntersecting), { threshold: .3 }).observe(document.querySelector('[data-scene="boucle"]'));
+
+// La procession : en faisant défiler, chaque geste passe sur la scène qui reste en place.
+const scene2 = creerScene(document.querySelector('[data-scene="procession"]'), false);
+const liste = document.querySelector("[data-gestes]");
+liste.innerHTML = GESTES.map((g, i) => `<li data-i="${i}"><h3>${g.nom}</h3><p>${g.texte}</p>
+  <span class="ou">${svg(g.zone === "titre" ? "zone-titre" : "zone-taches")}${g.zone === "titre" ? "Barre de titre" : "Barre des tâches"} · ${g.geste} · ${g.doigts} doigts</span></li>`).join("");
+const rangs = [...liste.children];
+let joue = -1;
+const activer = (i) => { if (i === joue) return; joue = i; rangs.forEach((r, k) => r.classList.toggle("joue", k === i)); scene2.jouer(i); };
+const suivi = new IntersectionObserver((entrees) => entrees.forEach((e) => { if (e.isIntersecting) activer(Number(e.target.dataset.i)); }),
+  { rootMargin: "-45% 0px -45% 0px" });
+rangs.forEach((r) => suivi.observe(r));
+rangs.forEach((r) => r.addEventListener("click", () => { joue = -1; activer(Number(r.dataset.i)); }));
+activer(0);
+
+// La carte des endroits : survoler une ligne allume sa zone, et inversement.
+const zones = document.querySelectorAll(".plan .z"), lignes = document.querySelectorAll(".legende-zones li");
+const allumer = (z) => { zones.forEach((e) => e.classList.toggle("allume", e.dataset.zone === z)); lignes.forEach((e) => e.classList.toggle("allume", e.dataset.zone === z)); };
+lignes.forEach((l) => { l.addEventListener("mouseenter", () => allumer(l.dataset.zone)); l.addEventListener("focusin", () => allumer(l.dataset.zone)); l.tabIndex = 0; });
+allumer("titre");
+
+// Copier la commande de vérification.
+document.querySelectorAll("[data-copier]").forEach((b) => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copier).textContent); b.textContent = "Copiée"; }
+  catch { b.textContent = "Sélectionnez-la"; }
+  setTimeout(() => { b.textContent = "Copier"; }, 1800);
+}));
+
+// La version, la taille et la date de la dernière release, depuis GitHub (le lien de téléchargement marche sans).
+fetch("https://api.github.com/repos/KyllianFF/Doigte/releases/latest").then((r) => r.ok ? r.json() : null).then((rel) => {
+  if (!rel) return;
+  const exe = (rel.assets || []).find((a) => a.name === "DoigteInstallation.exe");
+  const taille = exe ? (exe.size / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " Mo" : "";
+  const date = new Date(rel.published_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  document.querySelectorAll("[data-meta]").forEach((m) => { m.innerHTML = `<b>Version ${rel.tag_name.replace(/^v/, "")}</b> · ${[taille, date].filter(Boolean).join(" · ")} · gratuite · signée`; });
+}).catch(() => {});
+</script>
+</body>
+</html>
