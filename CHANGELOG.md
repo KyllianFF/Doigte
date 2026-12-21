@@ -12,16 +12,18 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 - Fenêtre étroite : la phrase et l'aperçu de l'éditeur ne passent plus par-dessus les étapes en défilant.
 - Les noms des gestes ne débordent plus de leur bouton.
 - Barre de titre : Réduire et Fermer touchent le bord haut de la fenêtre, sans bande ni liseré au-dessus, et Fermer épouse son coin arrondi.
-- Éditeur : seul le dessin du pavé capte le geste, plus tout l'encadré « Geste ».
+- Éditeur : seul le dessin du pavé capte le geste et bloque le défilement, plus tout l'encadré « Geste ».
+- Éditeur : après un choix (endroit, geste, action), l'étape suivante s'ouvre après un court délai, le temps de voir ce qui est choisi.
+- Effet de transparence (Mica) : Doigté suit l'état réel des effets de Windows, qui peut les couper sans changer le réglage (économiseur d'énergie) ; la fenêtre ne garde plus alors un fond gris et plat.
 
 ### Ajouté
-- Les macros se créent et se modifient dans l'éditeur de geste, action « Suite d'actions » : chaque étape a son propre « Que voulez-vous faire ? », les étapes s'enregistrent en les faisant et la macro s'essaie sans quitter l'éditeur. L'assistant à part disparaît ; « Nouvelle macro » ouvre l'éditeur.
+- Les macros se créent et se modifient dans l'éditeur de geste, action « Suite d'actions » : chaque étape a son propre « Que voulez-vous faire ? », les étapes s'enregistrent en les faisant et la macro s'essaie sans quitter l'éditeur. L'assistant à part et le bouton « Nouvelle macro » disparaissent : une macro se crée avec « Nouveau geste ».
 - 43 actions Windows rangées en cinq catégories (son et musique, fenêtres et bureaux, captures, Windows, navigateur et documents), pour l'action d'un geste comme pour une étape de macro.
 - Les étapes d'une macro se réordonnent en les glissant par leur poignée.
 - Les listes déroulantes suivent le style et le thème de l'interface.
 - Refonte de la mise en page (thème, couleurs et polices inchangés) :
   - Mes gestes : chaque ligne en quatre colonnes alignées (geste, flèche, action, interrupteur) ; recherche et boutons sur une ligne qui passe à la ligne sans chevauchement ; la version en clair sous le nom.
-  - Éditeur : l'aperçu reste visible en défilant, le pied (Supprimer, Annuler, Enregistrer) reste en bas, les étapes s'ouvrent en glissant, les actions ont toutes la même hauteur, les mouvements sont centrés.
+  - Éditeur : l'aperçu reste visible en défilant, le pied (Supprimer, Annuler, Enregistrer) est une barre fixe en bas de la vue, dans la continuité du panneau, les étapes s'ouvrent en glissant, les actions ont toutes la même hauteur, les mouvements sont centrés.
   - Les messages (conflit, zone, étape à compléter) s'affichent sous la section qu'ils concernent ; un conflit qui apparaît se signale par une courte secousse, un geste reconnu par une impulsion.
   - Macro : le film marque l'étape ouverte et l'ouvre au clic ; les outils d'une étape sont rangés en trois groupes (déplacer, délai, supprimer).
 - Version Microsoft Store (paquet MSIX) : les mêmes programmes reconnaissent qu'ils sont installés par le Store. Le démarrage avec Windows passe par la tâche de démarrage du paquet, les mises à jour par le Store, et les données vont dans le dossier du paquet. Le mode administrateur n'existe pas dans cette version, car le Store n'accepte pas d'élévation.

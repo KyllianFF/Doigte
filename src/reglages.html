@@ -215,7 +215,7 @@ h2{margin:0;font-size:14px;font-weight:600}
 @keyframes trace{to{stroke-dashoffset:-22}}
 /* Seul le dessin du pavé capte le geste, quand le pointeur est dessus (retour d'essai : tout l'encadré
    « 2 Geste » captait). Son état d'écoute est une pastille posée au bas du pavé. */
-#col-geste{touch-action:none}
+#pave-editeur{touch-action:none}
 .pave{transition:box-shadow .15s var(--courbe),border-color .15s var(--courbe)}
 .pave.capte{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-doux)}
 .ecoute{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--texte2);min-height:20px}
@@ -534,16 +534,15 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
   aside{width:60px;padding:14px 8px}.marque>div,.nav span,.etat small,#b-pause span,.etat-ligne span,.badge{display:none}
   .marque{justify-content:center;padding:4px 0 14px}.nav{justify-content:center;padding:0}.etat{padding:8px;align-items:center}
   .nav[aria-current="page"]::before{top:8px;bottom:8px}
-  .barre{padding:10px 16px}
+  .barre{padding:10px 16px}#pied-editeur{padding:10px 16px 12px}
   main{padding:18px 16px 40px}
   .regle{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"g f" "a a";row-gap:2px}
   .regle .geste{grid-area:g}.regle .fleche,.regle .tag{display:none}.regle .action{grid-area:a;padding-left:29px}
   .regle .regle-fin{grid-area:f}
 }
-/* Plan de refonte : le pied de l'éditeur (Supprimer | Annuler, Enregistrer) reste en bas pendant le défilement ;
-   il prend sa place dans le flux, donc ne cache jamais la dernière ligne. */
-#vue-editeur .ed-etapes>.pied{position:sticky;bottom:0;z-index:3;margin-top:0;padding:12px 0 14px;background:var(--fond);border-top:1px solid var(--ligne)}
-html.mica #vue-editeur .ed-etapes>.pied{background:var(--surface-pleine)}
+/* Pied de l'éditeur : une barre en bas de la vue, hors de la zone qui défile (Supprimer | Annuler, Enregistrer). */
+.pied-editeur{flex:none;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 28px 14px 24px;border-left:1px solid var(--ligne);background:var(--fond)}
+.pied-editeur .gauche{margin-right:auto}
 /* Film d'une macro : rangs de même hauteur, numéros alignés ; l'étape ouverte à droite est marquée ici. */
 .mc-pas{min-height:40px;cursor:pointer}
 .mc-pas:hover{background:var(--survol)}
@@ -598,7 +597,6 @@ html.mica #vue-editeur .ed-etapes>.pied{background:var(--surface-pleine)}
       <kbd>Ctrl F</kbd>
     </div>
     <div class="barre-boutons">
-    <button type="button" class="btn" id="b-nouvelle-macro"><svg class="ic p" data-ic="reprendre"></svg>Nouvelle macro</button>
     <button type="button" class="btn prim" id="b-nouveau"><svg class="ic p" data-ic="plus"></svg>Nouveau geste</button>
     </div>
   </div>
@@ -678,11 +676,6 @@ html.mica #vue-editeur .ed-etapes>.pied{background:var(--surface-pleine)}
             <div id="f-windows" class="ed-panneau" hidden></div>
             <div id="f-macro" class="ed-panneau" hidden></div>
           </div>
-        </div>
-        <div class="pied">
-          <button type="button" class="btn danger gauche" id="b-supprimer" hidden>Supprimer</button>
-          <button type="button" class="btn" id="b-annuler">Annuler</button>
-          <button type="button" class="btn prim" id="b-enregistrer">Enregistrer</button>
         </div>
       </div>
     </div>
@@ -774,6 +767,13 @@ html.mica #vue-editeur .ed-etapes>.pied{background:var(--surface-pleine)}
     </div>
   </section>
 </main>
+</div>
+<!-- Pied de l'éditeur (retour d'essai) : hors de la zone qui défile, sur le même fond que l'en-tête, comme les
+     boutons d'une boîte de dialogue. Rien ne passe dessous ; avec Mica, aucun encadré plus contrasté. -->
+<div class="pied-editeur" id="pied-editeur" hidden>
+  <button type="button" class="btn danger gauche" id="b-supprimer" hidden>Supprimer</button>
+  <button type="button" class="btn" id="b-annuler">Annuler</button>
+  <button type="button" class="btn prim" id="b-enregistrer">Enregistrer</button>
 </div>
 </div>
 </div>
@@ -1410,6 +1410,7 @@ function dessinerPave(e, cible = "pave") {  // schéma filaire : grille, points 
 let etapeOuverte = "ou";
 const ETAPES_ED = { ou: "col-ou", geste: "col-geste", action: "col-action" };
 function ouvrirEtape(id, defiler = true) {
+  clearTimeout(avancerMinuteur);  // un choix de la personne passe avant l'ouverture automatique en attente
   etapeOuverte = etapeOuverte === id && !defiler ? null : id;
   for (const [k, col] of Object.entries(ETAPES_ED)) {
     $(col).classList.toggle("ouverte", etapeOuverte === k);
@@ -1419,7 +1420,13 @@ function ouvrirEtape(id, defiler = true) {
   requestAnimationFrame(majZoneCapture);
 }
 function avancer(suivante) { if (edition && !edition.origine) ouvrirEtape(suivante); }
-// Les zones en miniature : la partie de l'écran où le geste commence.
+// Après un choix, l'étape suivante s'ouvre (nouveau geste seulement). Retour d'essai : un court délai laisse voir
+// ce qui vient d'être choisi ; un autre choix ou un clic sur une étape pendant ce délai l'annule.
+let avancerMinuteur = null;
+function avancer(suivante, ms = 700) {
+  clearTimeout(avancerMinuteur);
+  if (edition && !edition.origine) avancerMinuteur = setTimeout(() => { if (edition) ouvrirEtape(suivante); }, ms);
+}
 const MINI_ZONE = {
   "barre-de-titre": [[14, 18, 72, 62, 1], [14, 18, 72, 13]], "haut-du-plein-ecran": [[0, 0, 100, 100, 1], [0, 0, 100, 10]],
   "barre-des-taches": [[0, 85, 100, 15]], bureau: [[0, 0, 100, 85, 1], [60, 20, 26, 40]], application: [[14, 18, 72, 62]], partout: [[0, 0, 100, 100]] };
@@ -1671,6 +1678,7 @@ function montrer(vue) {
   $("barre-titre").textContent = { gestes: "Mes gestes", general: "Général", editeur: (edition && edition.titre) || "Nouveau geste" }[vue] || "";
   $("barre-gestes").hidden = vue !== "gestes";
   $("b-retour").hidden = vue !== "editeur";
+  $("pied-editeur").hidden = vue !== "editeur";
   $("barre").classList.remove("ombre");
   document.querySelectorAll(".nav").forEach((b) => b.dataset.vue === (vue === "editeur" ? "gestes" : vue) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   if (vue !== "editeur" && edition) {
@@ -1751,7 +1759,7 @@ function recevoirGeste(g) {
   const pave = $("pave-editeur"); pave.classList.remove("reconnu"); void pave.offsetWidth; pave.classList.add("reconnu");  // impulsion de confirmation
   miroirEditeur.resultat(true);  // reconnu : les doigts passent au vert
   e.lastElementChild.textContent = "Reconnu : " + texteGeste(edition).toLowerCase();
-  if (!edition.origine) setTimeout(() => avancer("action"), 900);  // nouveau geste : on laisse voir le vert, puis l'action
+  if (!edition.origine) avancer("action", 1100);  // nouveau geste : on laisse voir le vert, puis l'action
   afficherEditeur();
 }
 // ---- Accueil : une minute pour essayer les gestes -------------------------------------------------------
@@ -2234,7 +2242,6 @@ for (const col of Object.values(ETAPES_ED)) $(col).addEventListener("transitione
 });
 $("b-nouveau").addEventListener("click", () => { if (doc) ouvrirEditeur(null); });
 $("b-retour").addEventListener("click", fermerEditeur);
-$("b-nouvelle-macro").addEventListener("click", () => { if (doc) ouvrirEditeur(null, { macro: true }); });  // l'éditeur de geste, action « Suite d'actions »
 $("b-enr-fin").addEventListener("click", () => { $("barre-enr-titre").textContent = "Fin de l'enregistrement…"; envoyer({ t: "enregistreur", quoi: "fin" }); });
 $("b-enr-pause").addEventListener("click", () => {
   if (!enr) return;
@@ -2287,7 +2294,7 @@ document.addEventListener("keydown", (ev) => { if (ev.ctrlKey && ["+", "-", "=",
 // L'encadré « 2 Geste » : survolé, il écoute ; deux doigts dessus ne font pas défiler la page.
 $("pave-editeur").addEventListener("pointerenter", () => { survolGeste = true; if (edition) { edition.vu = false; $("ecoute").classList.remove("vu"); } majEcoute(); majZoneCapture(); });
 $("pave-editeur").addEventListener("pointerleave", () => { survolGeste = false; majEcoute(); });
-$("col-geste").addEventListener("wheel", (ev) => { if (edition && hote) ev.preventDefault(); }, { passive: false });
+$("pave-editeur").addEventListener("wheel", (ev) => { if (edition && hote) ev.preventDefault(); }, { passive: false });  // retour d'essai : seul le dessin du pavé bloque le défilement
 $("defile").addEventListener("scroll", () => requestAnimationFrame(majZoneCapture), { passive: true });
 // En-tête : ombre légère seulement quand le contenu défile dessous.
 $("defile").addEventListener("scroll", () => $("barre").classList.toggle("ombre", $("defile").scrollTop > 2), { passive: true });

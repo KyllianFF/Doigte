@@ -30,6 +30,7 @@
 #include "maj.h"    // mises à jour : source, téléchargement vérifié (partagé avec l'agent)
 #include "tache.h"  // la tâche planifiée du mode administrateur : son état réel, et la lancer
 #include "demarrage_paquet.h"  // installé par le Store : démarrage par la tâche du paquet
+#include <winrt/Windows.UI.ViewManagement.h>  // UISettings : les effets de transparence tels que Windows les applique
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
@@ -911,11 +912,25 @@ bool appsClair() {  // le thème des applications de Windows (la page suit le m�
 // sur un calque translucide (voir reglages.html). Ancienne note : Mica Alt (DWMSBT_TABBEDWINDOW), plus contrasté que le Mica
 // simple, derrière le shell (barre latérale et en-tête) ; la page garde son plan de contenu opaque. Il faut la
 // transparence de Windows (Personnalisation › Couleurs) et Windows 11 22H2 ; sinon, tout reste opaque.
+// Retour d'essai : « Effets de transparence » activé ne suffit pas. Windows coupe lui-même la
+// transparence (économiseur d'énergie, sur batterie) sans changer ce réglage : la page passait en mode Mica
+// (calques translucides) sur un fond que Windows ne dessinait plus, d'où un gris plat. L'état réel est celui
+// d'UISettings.AdvancedEffectsEnabled ; le registre ne sert que si WinRT ne répond pas.
+constexpr UINT MSG_EFFETS = WM_APP + 9;  // les effets de transparence de Windows ont changé (fil WinRT → fenêtre)
 bool transparenceWindows() {
-  DWORD v = 1, t = sizeof v;
-  RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-               L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &v, &t);
-  return v != 0;
+  static winrt::Windows::UI::ViewManagement::UISettings reglagesUi{nullptr};
+  try {
+    if (!reglagesUi) {
+      reglagesUi = winrt::Windows::UI::ViewManagement::UISettings();
+      reglagesUi.AdvancedEffectsEnabledChanged([](auto&&, auto&&) { if (g_fen) PostMessageW(g_fen, MSG_EFFETS, 0, 0); });
+    }
+    return reglagesUi.AdvancedEffectsEnabled();
+  } catch (...) {
+    DWORD v = 1, t = sizeof v;
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &v, &t);
+    return v != 0;
+  }
 }
 void appliquerTheme(HWND h) {
   const bool clair = appsClair();
@@ -957,6 +972,9 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SETTINGCHANGE:  // passage de Windows en clair ou en sombre
       if (l && !wcscmp(reinterpret_cast<const wchar_t*>(l), L"ImmersiveColorSet")) appliquerTheme(h);
       break;
+    case MSG_EFFETS:  // transparence coupée ou rétablie par Windows (économiseur d'énergie, Paramètres)
+      appliquerTheme(h);
+      return 0;
     // Barre de titre personnalisée (retour d'essai) : plus de légende Windows, la page dessine la sienne
     // (Réduire, Fermer) et WebView2 la rend déplaçable (app-region: drag). Les bords restent redimensionnables ; en
     // haut, une bande de BORD_HAUT pixels hors de la vue garde le redimensionnement par le haut.
