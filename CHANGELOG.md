@@ -4,17 +4,7 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
-### Corrigé
-- Win+L verrouille enfin la session depuis un geste ou une macro : Windows ignore ce raccourci quand il est simulé, Doigté utilise maintenant la fonction de verrouillage de Windows.
-- Saisie d'un raccourci : la touche Win est prise en compte, et la combinaison est retenue pendant la saisie (plus de menu Démarrer, d'Alt+Tab ni d'Alt+F4 par erreur). Seuls Win+L et Ctrl+Alt+Suppr restent à Windows.
-- Enregistrement d'une macro : Win appuyé seul (menu Démarrer) devient une étape ; l'étape suivante attend que le menu soit ouvert.
-- Macro : l'application ouverte par une étape passe au premier plan avant l'étape suivante, au lieu de rester derrière.
-- Fenêtre étroite : la phrase et l'aperçu de l'éditeur ne passent plus par-dessus les étapes en défilant.
-- Les noms des gestes ne débordent plus de leur bouton.
-- Barre de titre : Réduire et Fermer touchent le bord haut de la fenêtre, sans bande ni liseré au-dessus, et Fermer épouse son coin arrondi.
-- Éditeur : seul le dessin du pavé capte le geste et bloque le défilement, plus tout l'encadré « Geste ».
-- Éditeur : après un choix (endroit, geste, action), l'étape suivante s'ouvre après un court délai, le temps de voir ce qui est choisi.
-- Effet de transparence (Mica) : Doigté suit l'état réel des effets de Windows, qui peut les couper sans changer le réglage (économiseur d'énergie) ; la fenêtre ne garde plus alors un fond gris et plat.
+## [0.1.7] - 2026-12-21
 
 ### Ajouté
 - Les macros se créent et se modifient dans l'éditeur de geste, action « Suite d'actions » : chaque étape a son propre « Que voulez-vous faire ? », les étapes s'enregistrent en les faisant et la macro s'essaie sans quitter l'éditeur. L'assistant à part et le bouton « Nouvelle macro » disparaissent : une macro se crée avec « Nouveau geste ».
@@ -29,6 +19,18 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 - Version Microsoft Store (paquet MSIX) : les mêmes programmes reconnaissent qu'ils sont installés par le Store. Le démarrage avec Windows passe par la tâche de démarrage du paquet, les mises à jour par le Store, et les données vont dans le dossier du paquet. Le mode administrateur n'existe pas dans cette version, car le Store n'accepte pas d'élévation.
 - Site public : https://kyllianff.github.io/Doigte/ et sa politique de confidentialité.
 - Essai avec un débutant (Général › Aider le projet) : l'accueil en mode mesuré note, pour chaque geste, les essais, le temps, l'astuce vue et le geste passé, puis prépare un résumé anonyme à partager dans le formulaire « Essai avec un débutant ». Protocole dans docs/NOVICES.md.
+
+### Corrigé
+- Win+L verrouille enfin la session depuis un geste ou une macro : Windows ignore ce raccourci quand il est simulé, Doigté utilise maintenant la fonction de verrouillage de Windows.
+- Saisie d'un raccourci : la touche Win est prise en compte, et la combinaison est retenue pendant la saisie (plus de menu Démarrer, d'Alt+Tab ni d'Alt+F4 par erreur). Seuls Win+L et Ctrl+Alt+Suppr restent à Windows.
+- Enregistrement d'une macro : Win appuyé seul (menu Démarrer) devient une étape ; l'étape suivante attend que le menu soit ouvert.
+- Macro : l'application ouverte par une étape passe au premier plan avant l'étape suivante, au lieu de rester derrière.
+- Fenêtre étroite : la phrase et l'aperçu de l'éditeur ne passent plus par-dessus les étapes en défilant.
+- Les noms des gestes ne débordent plus de leur bouton.
+- Barre de titre : Réduire et Fermer touchent le bord haut de la fenêtre, sans bande ni liseré au-dessus, et Fermer épouse son coin arrondi.
+- Éditeur : seul le dessin du pavé capte le geste et bloque le défilement, plus tout l'encadré « Geste ».
+- Éditeur : après un choix (endroit, geste, action), l'étape suivante s'ouvre après un court délai, le temps de voir ce qui est choisi.
+- Effet de transparence (Mica) : Doigté suit l'état réel des effets de Windows, qui peut les couper sans changer le réglage (économiseur d'énergie) ; la fenêtre ne garde plus alors un fond gris et plat.
 
 ## [0.1.6] - 2026-12-20
 
