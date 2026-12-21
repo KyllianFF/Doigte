@@ -4,6 +4,9 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+### Ajouté
+- Le site et le README renvoient vers Doigté sur le Microsoft Store.
+
 ## [0.1.7] - 2026-12-21
 
 ### Ajouté

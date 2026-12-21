@@ -2,7 +2,7 @@
 
 Des gestes à plusieurs doigts sur le pavé tactile de Windows pour gérer vos fenêtres : agrandir, ancrer, réduire, fermer, sans viser les petits boutons.
 
-**Site : [kyllianff.github.io/Doigte](https://kyllianff.github.io/Doigte/)** · [Télécharger la dernière version](https://github.com/KyllianFF/Doigte/releases/latest/download/DoigteInstallation.exe)
+**Site : [kyllianff.github.io/Doigte](https://kyllianff.github.io/Doigte/)** · [Télécharger la dernière version](https://github.com/KyllianFF/Doigte/releases/latest/download/DoigteInstallation.exe) · [Microsoft Store](https://apps.microsoft.com/detail/9P70C2T36TXB)
 
 > **Statut : bêta (0.1).** Testé sur un seul modèle de PC portable. Les retours sont bienvenus : voir [Contribuer](#contribuer).
 
@@ -30,6 +30,10 @@ Tout se change dans la fenêtre de réglages, qui écrit les règles en phrases 
 - Le runtime WebView2, déjà présent sur Windows 11, pour la fenêtre de réglages.
 
 ## Installer
+
+Le plus simple : [Doigté sur le Microsoft Store](https://apps.microsoft.com/detail/9P70C2T36TXB). Microsoft vérifie et signe cette version, et Windows la met à jour ; elle n'a pas de mode administrateur.
+
+Ou avec l'installeur du projet :
 
 1. Téléchargez `DoigteInstallation.exe` depuis la [dernière release](https://github.com/KyllianFF/Doigte/releases/latest).
 2. Lancez-le, puis cliquez sur **Installer**. Windows demande l'accord d'administrateur, car Doigté s'installe dans `C:\Program Files\Doigte`.
