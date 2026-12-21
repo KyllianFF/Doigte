@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doigté · confidentialité</title>
+<meta name="description" content="Politique de confidentialité de Doigté : aucune donnée personnelle n'est collectée ni envoyée.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="doigte.svg" type="image/svg+xml">
+<style>
+:root{--sol:#F3F4F6;--surface:#FFFFFF;--ligne:rgba(17,19,24,.08);--texte:#111318;--texte2:#535B68;--accent:#2563EB;--accent-doux:rgba(37,99,235,.10)}
+@media (prefers-color-scheme: dark){:root{--sol:#0D0F14;--surface:#161920;--ligne:rgba(236,238,242,.07);--texte:#ECEEF2;--texte2:#9EA6B3;--accent:#4F83F1;--accent-doux:rgba(79,131,241,.14)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sol);color:var(--texte);font:16px/1.6 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent-doux)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+header{border-bottom:1px solid var(--ligne)}
+header div,main,footer div{max-width:760px;margin:0 auto;padding:0 24px}
+header div{display:flex;align-items:center;height:60px}
+.marque{display:flex;align-items:center;gap:10px;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-weight:650;font-size:18px;color:var(--texte);text-decoration:none}
+.marque img{width:28px;height:28px;border-radius:7px}
+main{padding-top:56px;padding-bottom:72px}
+h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-size:clamp(2rem,4vw,2.8rem);line-height:1.1;letter-spacing:-.03em;margin:0;font-weight:650}
+.date{color:var(--texte2);margin:12px 0 0}
+.resume{margin:32px 0 8px;padding:18px 20px;background:var(--surface);border:1px solid var(--ligne);border-radius:12px;font-size:1.08rem}
+h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-size:1.25rem;letter-spacing:-.01em;margin:44px 0 8px;font-weight:650}
+p,li{color:var(--texte2);max-width:68ch}
+p b,li b{color:var(--texte);font-weight:600}
+ul{padding-left:1.2em}
+li{margin:6px 0}
+code{font-family:"Cascadia Code",Consolas,monospace;font-size:.88em}
+footer{border-top:1px solid var(--ligne);padding:24px 0 36px;font-size:13.5px;color:var(--texte2)}
+footer a{color:var(--texte2)}
+</style>
+</head>
+<body>
+<header><div><a class="marque" href="./"><img src="doigte.svg" alt="">Doigté</a></div></header>
+<main>
+  <h1>Confidentialité</h1>
+  <p class="date">En vigueur le 21 décembre 2026 · s'applique à Doigté, quelle que soit sa provenance (Microsoft Store, GitHub)</p>
+  <p class="resume"><b>Doigté ne collecte aucune donnée personnelle et n'envoie rien à personne.</b> Tout ce qu'il lit et écrit reste sur votre PC.</p>
+
+  <h2>Ce que Doigté lit</h2>
+  <ul>
+    <li><b>La position de vos doigts sur le pavé tactile</b>, pendant un geste, pour reconnaître ce geste. Elle n'est ni enregistrée ni transmise.</li>
+    <li><b>La fenêtre et l'application sous le pointeur</b> (zone, nom du programme), pour savoir où le geste commence. Le titre des fenêtres n'est jamais écrit dans les journaux.</li>
+    <li><b>La molette, seulement pendant un geste</b>, pour que la page sous le pointeur ne défile pas en même temps. Rien n'en est gardé.</li>
+    <li><b>Vos frappes et clics, seulement pendant l'enregistrement d'une macro</b> que vous avez lancé vous-même, pour la rejouer ensuite.</li>
+  </ul>
+
+  <h2>Ce que Doigté écrit sur votre PC</h2>
+  <ul>
+    <li>Vos gestes (<code>regles.json</code>), vos réglages et des journaux techniques (gestes reconnus, actions faites, erreurs), dans le dossier de données de Doigté. Le menu de l'icône ou Réglages › Général les ouvre.</li>
+    <li>Ces fichiers ne quittent jamais le PC. Désinstaller la version du Store les supprime. Le désinstalleur de la version GitHub vous propose de les effacer.</li>
+  </ul>
+
+  <h2>Connexions à Internet</h2>
+  <ul>
+    <li><b>Version du Microsoft Store :</b> aucune. Le Store se charge des mises à jour.</li>
+    <li><b>Version GitHub :</b> une seule, pour vérifier s'il existe une nouvelle version. Elle télécharge un petit fichier public depuis GitHub, sans rien envoyer sur vous ni sur votre usage. Les conditions de GitHub s'appliquent à ce téléchargement.</li>
+  </ul>
+
+  <h2>Statistiques anonymes, seulement si vous le choisissez</h2>
+  <p>Réglages › Général › Aider le projet prépare un résumé de vos gestes : des nombres par geste et par endroit, sans nom de programme, de fenêtre ni de règle. Vous le relisez, puis vous décidez de le coller ou non dans un ticket GitHub public. Doigté ne l'envoie jamais lui-même.</p>
+
+  <h2>Enfants, publicité, vente de données</h2>
+  <p>Doigté ne contient ni publicité, ni pisteur, ni compte. Aucune donnée n'est vendue ou partagée, puisqu'aucune n'est collectée.</p>
+
+  <h2>Contact</h2>
+  <p>Une question sur cette page : ouvrez un ticket sur <a href="https://github.com/KyllianFF/Doigte/issues">github.com/KyllianFF/Doigte</a>. Une faille de sécurité : suivez <a href="https://github.com/KyllianFF/Doigte/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</main>
+<footer><div>© 2026 KyllianFF · licence MIT · <a href="./">Retour au site</a></div></footer>
+</body>
+</html>

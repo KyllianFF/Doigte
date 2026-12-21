@@ -915,7 +915,8 @@ function afficherMaj() {
   bc.disabled = bi.disabled = !!majTravail;
   bc.classList.toggle("fantome", !!dispo);
   bi.textContent = dispo ? "Installer " + dispo : "Installer la mise à jour";
-  if (!source) t.textContent = "Doigté " + v + ". Cette version ne cherche pas de mises à jour : aucune source n'y est réglée.";
+  if (!source && etat.paquet) t.textContent = "Doigté " + v + ". Les mises à jour arrivent par le Microsoft Store.";
+  else if (!source) t.textContent = "Doigté " + v + ". Cette version ne cherche pas de mises à jour : aucune source n'y est réglée.";
   else if (majTravail === "chercher") t.textContent = "Recherche d'une nouvelle version…";
   else if (majTravail === "installer") t.textContent = "Téléchargement et vérification de Doigté " + dispo + "…";
   else if (majLance) t.textContent = "L'installeur de Doigté " + majLance + " est ouvert : suivez-le pour terminer.";
@@ -969,8 +970,13 @@ function afficherEtat() {
   // désactivation faite dans le Gestionnaire des tâches ou une entrée qui lance une autre copie.
   const d = etat.demarrageEtat || (etat.demarrage ? "oui" : "non");
   $("s-demarrage").setAttribute("aria-checked", String(!!etat.demarrage));
-  $("s-demarrage").disabled = !!etat.modeAdmin;
-  $("demarrage-texte").textContent = etat.modeAdmin ? "Doigté démarre à l'ouverture de session, en administrateur (tâche planifiée « Doigte »)."
+  // Version du Store : Windows tient le démarrage. Coupé dans Paramètres, seule la personne peut le rétablir là.
+  $("s-demarrage").disabled = !!etat.modeAdmin || (!!etat.paquet && (d === "bloque" || d === "politique"));
+  $("demarrage-texte").textContent = etat.paquet
+    ? { oui: "Doigté démarre à l'ouverture de session.", non: "Doigté ne démarre pas tout seul : lancez-le depuis le menu Démarrer ou activez cette option.",
+        bloque: "Désactivé dans Paramètres › Applications › Démarrage. Windows ne laisse que vous le réactiver, depuis cette page de Paramètres.",
+        politique: "Réglé par votre organisation.", erreur: "Windows ne répond pas sur le démarrage de Doigté." }[d] || ""
+    : etat.modeAdmin ? "Doigté démarre à l'ouverture de session, en administrateur (tâche planifiée « Doigte »)."
     : { oui: "Doigté démarre à l'ouverture de session.", non: "Doigté ne démarre pas tout seul : lancez-le depuis ce dossier ou activez cette option.",
         bloque: "Désactivé dans le Gestionnaire des tâches (onglet Démarrage). Activez-le ici pour le rétablir.",
         autre: "Une autre copie de Doigté démarre avec Windows (" + (etat.demarrageAutre || "").replace(/^"|" --demarrage$/g, "") + "). Activez pour lancer celle-ci à la place." }[d] || "";
@@ -992,6 +998,7 @@ function afficherEtat() {
   // Déjà en administrateur : une seule ligne sobre (pastille « Actif » + bouton) ; l'explication passe en
   // infobulle. Les autres états gardent leur texte, qui dit quoi faire.
   $("ligne-admin").classList.toggle("compacte", admin);
+  $("ligne-admin").hidden = !!etat.paquet;  // règle du Store : aucune élévation, donc pas de mode administrateur
   $("admin-pastille").hidden = !admin;
   $("ligne-admin").title = admin ? $("admin-texte").textContent : "";
   $("b-admin").classList.toggle("fantome", admin);

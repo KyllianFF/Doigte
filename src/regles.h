@@ -13,6 +13,7 @@
 #include <shlobj.h>  // SHGetFolderPathW : le dossier %APPDATA% de l'utilisateur, même sans variable d'environnement
 
 #include "json.h"
+#include "paquet.h"  // installé par le Store : les données vont dans le dossier du paquet
 
 inline std::wstring large(const std::string& s) {
   if (s.empty()) return {};
@@ -323,6 +324,7 @@ inline const std::wstring& dossierDonnees() {
     std::wstring r;
     DWORD n = GetEnvironmentVariableW(L"DOIGTE_DONNEES", v, MAX_PATH);
     if (n && n < MAX_PATH) r = v;
+    else if (paquet::actif()) r = paquet::dossierLocal() + L"\\Doigte";  // le vrai chemin, pas %APPDATA% détourné
     else if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, v))) r = std::wstring(v) + L"\\Doigte";
     while (r.size() > 3 && (r.back() == L'\\' || r.back() == L'/')) r.pop_back();
     if (r.empty() || (!CreateDirectoryW(r.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS))

@@ -29,6 +29,7 @@
 #include "regles.h"
 #include "maj.h"    // mises à jour : source, téléchargement vérifié (partagé avec l'agent)
 #include "tache.h"  // la tâche planifiée du mode administrateur : son état réel, et la lancer
+#include "demarrage_paquet.h"  // installé par le Store : démarrage par la tâche du paquet
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
@@ -150,6 +151,7 @@ std::wstring minuscules(std::wstring s) {
 // « oui » : Doigté (cette copie) démarrera avec Windows ; « non » ; « bloque » : entrée présente mais
 // désactivée dans le Gestionnaire des tâches ; « autre » : l'entrée lance une autre copie de Doigté.
 std::string etatDemarrage(std::wstring* autre) {
+  if (paquet::actif()) return paquet::etatDemarrage();  // Store : « oui », « non », « bloque », « politique », « erreur »
   wchar_t v[1024]{};
   DWORD t = sizeof v;
   if (RegGetValueW(HKEY_CURRENT_USER, CLE_DEMARRAGE, L"Doigte", RRF_RT_REG_SZ | RRF_NOEXPAND, nullptr, v, &t) != ERROR_SUCCESS)
@@ -197,6 +199,10 @@ bool changerDemarrage(bool oui) {  // la même entrée que « DoigteAgent.exe --
 constexpr UINT MSG_MODE_ADMIN = WM_APP + 3;
 void message(const std::string& texte, bool erreur = false);
 void demanderModeAdmin(bool oui) {
+  if (paquet::actif()) {  // la page cache la ligne ; règle du Store : aucune élévation
+    message("Le mode administrateur n'existe pas dans la version du Microsoft Store.", true);
+    return;
+  }
   std::wstring exe = g_dossier + L"\\DoigteAgent.exe";
   SHELLEXECUTEINFOW e{sizeof e};
   e.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
@@ -414,7 +420,7 @@ void envoyerEtat() {
            ",\"windows3\":" + reglageWindows(L"ThreeFingerSlideEnabled") +
            ",\"windows4\":" + reglageWindows(L"FourFingerSlideEnabled") +
            ",\"tap3\":" + reglageWindows(L"ThreeFingerTapEnabled") + ",\"tap4\":" + reglageWindows(L"FourFingerTapEnabled") +
-           etatMaj() + "}");
+           ",\"paquet\":" + (paquet::actif() ? "true" : "false") + etatMaj() + "}");
   if (present) versAgent(REG_ETAT);
 }
 
@@ -686,6 +692,15 @@ void surMessagePage(const std::string& texte) {
     majCapture();
   } else if (t == "applications") {
     versPage("{\"t\":\"applications\",\"liste\":" + applicationsOuvertes() + "}");
+  } else if (t == "demarrage" && paquet::actif()) {  // Store : la tâche de démarrage du paquet
+    bool oui = m.booleen("actif", false);
+    std::string ed = paquet::changerDemarrage(oui);
+    journal("démarrage avec Windows (paquet) : " + ed);
+    if (ed == "bloque") message("Windows garde le démarrage coupé : il a été désactivé dans Paramètres › Applications › Démarrage. Réactivez-le là.", true);
+    else if (ed == "politique") message("Le démarrage de Doigté est réglé par votre organisation.", true);
+    else if (ed == "erreur") message("Impossible de modifier le démarrage avec Windows.", true);
+    else message(ed == "oui" ? "Doigté démarrera avec Windows." : "Doigté ne démarrera plus avec Windows.");
+    envoyerEtat();
   } else if (t == "demarrage") {
     bool ok = changerDemarrage(m.booleen("actif", false));
     journal(std::string("démarrage avec Windows : ") + (ok ? "modifié" : "ÉCHEC"));
@@ -748,6 +763,7 @@ void demarrerVue() {
   std::wstring donnees;
   if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) donnees = std::wstring(local) + L"\\Doigte\\Reglages";
   CoTaskMemFree(local);
+  if (paquet::actif()) donnees = paquet::dossierLocal() + L"\\Reglages";  // Store : dans le dossier du paquet
   // Retour d'essai : au pavé, toute l'interface « rebondissait » hors de son cadre en fin de
   // défilement. Le rebond élastique du moteur est coupé ici ; la page, elle, borne le défilement à sa zone.
   auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();

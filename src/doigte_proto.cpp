@@ -31,6 +31,7 @@
 #include "bureau.h"  // lancer au niveau normal depuis un programme élevé (partagé avec l'installeur)
 #include "regles.h"  // regles.json : lecture et vérification, partagées avec la fenêtre de réglages
 #include "tache.h"   // la tâche planifiée du mode administrateur, partagée avec la fenêtre de réglages
+#include "demarrage_paquet.h"  // installé par le Store : la tâche de démarrage du paquet (WinRT)
 
 #include <algorithm>
 #include <cmath>
@@ -116,6 +117,14 @@ HWND g_capture = nullptr;  // fenêtre de réglages qui attend un geste : il lui
 RECT g_captureZone{};
 bool lancerCommeUtilisateur(const std::wstring& cible, const std::wstring& params, const std::wstring& dossier,
                             bool parLeBureau = false);
+// Les programmes de Doigté (la fenêtre de réglages) : installé par le Store, lancés directement pour rester
+// dans le paquet (mêmes données, même registre) ; sinon comme n'importe quel programme.
+bool lancerDoigte(const std::wstring& exe, const std::wstring& params, const std::wstring& dossier) {
+  if (paquet::actif())
+    return INT_PTR(ShellExecuteW(nullptr, L"open", exe.c_str(), params.empty() ? nullptr : params.c_str(), dossier.c_str(),
+                                 SW_SHOWNORMAL)) > 32;
+  return lancerCommeUtilisateur(exe, params, dossier);
+}
 
 // Fenêtre de réglages (DoigteReglages.exe) ↔ Doigté : messages WM_COPYDATA, texte JSON en UTF-8.
 // Le code est dans dwData ; wParam porte la fenêtre de l'expéditeur, à qui Doigté répond.
@@ -2482,8 +2491,10 @@ void CALLBACK surPremierPlan(HWINEVENTHOOK, DWORD, HWND w, LONG objet, LONG, DWO
 // Doigté en administrateur ne doit rien lancer avec ses droits (une application ouverte par un geste, la
 // fenêtre de réglages) : on demande au bureau de Windows (l'Explorateur, lui au niveau normal) de le faire.
 // Méthode connue (Raymond Chen) : la vue du bureau → IShellDispatch2::ShellExecute.
+// Installé par le Store, un programme lancé directement par Doigté vivrait dans son paquet (ses écritures
+// dans %APPDATA% détournées vers celui de Doigté) : on passe donc aussi par le bureau.
 bool lancerCommeUtilisateur(const std::wstring& cible, const std::wstring& params, const std::wstring& dossier, bool parLeBureau) {
-  if (!estEleve() && !parLeBureau)
+  if (!estEleve() && !parLeBureau && !paquet::actif())
     return INT_PTR(ShellExecuteW(nullptr, L"open", cible.c_str(), params.empty() ? nullptr : params.c_str(),
                                  dossier.empty() ? nullptr : dossier.c_str(), SW_SHOWNORMAL)) > 32;
   return lancerParLeBureau(cible, params, dossier);  // bureau.h, partagé avec l'installeur
@@ -2596,6 +2607,38 @@ bool ecrireIco(const std::wstring& chemin, bool pause) {
   }
   for (auto& im : images) ico.append(reinterpret_cast<const char*>(im.data()), im.size());
   return ecrireFichierTexte(chemin, ico);
+}
+
+// Les images du paquet Store (store\images, --images-store) : le logo dessiné ici, centré sur fond transparent
+// aux tailles que demande le manifeste. Le logo occupe la hauteur moins une marge, comme les tuiles de Windows.
+bool ecrireLogoCadre(const std::wstring& chemin, int largeur, int hauteur, int logo) {
+  using namespace Gdiplus;
+  Bitmap bmp(largeur, hauteur, PixelFormat32bppARGB);
+  {
+    Graphics g(&bmp);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+    g.Clear(Color(0, 0, 0, 0));
+    dessinerLogoDoigte(g, REAL(largeur - logo) / 2, REAL(hauteur - logo) / 2, REAL(logo), false);
+  }
+  CLSID png = clsidPng();
+  return bmp.Save(chemin.c_str(), &png, nullptr) == Ok;
+}
+int exporterImagesStore(const wchar_t* dossier) {
+  std::wstring d = dossier;
+  CreateDirectoryW(d.c_str(), nullptr);
+  struct { const wchar_t* nom; int l, h, logo; } images[] = {
+      {L"StoreLogo.scale-100.png", 50, 50, 50}, {L"Square44x44Logo.scale-100.png", 44, 44, 44},
+      {L"Square150x150Logo.scale-100.png", 150, 150, 96}, {L"Wide310x150Logo.scale-100.png", 310, 150, 96},
+      {L"StoreLogo.scale-200.png", 100, 100, 100}, {L"Square44x44Logo.scale-200.png", 88, 88, 88},
+      {L"Square150x150Logo.scale-200.png", 300, 300, 192}, {L"Wide310x150Logo.scale-200.png", 620, 300, 192},
+      {L"Square44x44Logo.targetsize-24_altform-unplated.png", 24, 24, 24},
+      {L"Square44x44Logo.targetsize-48_altform-unplated.png", 48, 48, 48},
+      {L"Square44x44Logo.targetsize-256_altform-unplated.png", 256, 256, 256}};
+  bool ok = true;
+  for (auto& i : images) ok = ecrireLogoCadre(d + L"\\" + i.nom, i.l, i.h, i.logo) && ok;
+  printf(ok ? "Images du Store écrites.\n" : "Échec d'écriture d'une image du Store.\n");
+  return ok ? 0 : 1;
 }
 
 int exporterIcones(const wchar_t* dossier) {
@@ -4782,13 +4825,13 @@ LRESULT CALLBACK procBarre(HWND h, UINT m, WPARAM w, LPARAM l) {
         case CMD_JOURNAUX: lancerCommeUtilisateur(dossierDonnees(), L"", L""); break;
         case CMD_ETAT:  // la ligne d'état ouvre les réglages, là où l'état se règle
         case CMD_REGLAGES:
-          lancerCommeUtilisateur(dossierExe() + L"\\DoigteReglages.exe", L"", dossierExe());
+          lancerDoigte(dossierExe() + L"\\DoigteReglages.exe", L"", dossierExe());
           break;
         case CMD_MAJ:  // la ligne « Mises à jour » des réglages, d'où l'on lance l'installeur vérifié
-          lancerCommeUtilisateur(dossierExe() + L"\\DoigteReglages.exe", L"--maj", dossierExe());
+          lancerDoigte(dossierExe() + L"\\DoigteReglages.exe", L"--maj", dossierExe());
           break;
         case CMD_ACCUEIL:  // l'accueil de 60 secondes, dans la fenêtre de réglages
-          lancerCommeUtilisateur(dossierExe() + L"\\DoigteReglages.exe", L"--accueil", dossierExe());
+          lancerDoigte(dossierExe() + L"\\DoigteReglages.exe", L"--accueil", dossierExe());
           break;
         case CMD_REGLES: lancerCommeUtilisateur(L"notepad.exe", L"\"" + g_cheminRegles + L"\"", L""); break;
         case CMD_QUITTER: PostQuitMessage(0); break;
@@ -4912,6 +4955,10 @@ void arreterBarre() {
 
 // Démarrage avec Windows : une valeur dans HKCU\…\Run, pour l'utilisateur seulement.
 int demarrageAuto(bool oui) {
+  if (paquet::actif()) {  // Store : Windows ignore la clé Run des applications empaquetées
+    printf("Doigté du Store : le démarrage se règle dans Réglages › Général ou Paramètres › Applications › Démarrage.\n");
+    return 2;
+  }
   HKEY k = nullptr;
   if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_SET_VALUE, &k)) {
     printf("Impossible d'ouvrir la clé de démarrage.\n");
@@ -5074,6 +5121,7 @@ std::string decrireTache(const InfoTache& t) {
 // que celui-ci est là. Vrai : ce lancement-ci doit s'arrêter.
 bool g_adminManque = false;  // le mode est réglé mais Doigté n'a pas pu repartir en administrateur
 bool passerLaMainALaTache(bool parTache) {
+  if (paquet::actif()) return false;  // pas de mode administrateur dans la version du Store
   if (!lireMarque(L"ModeAdmin")) return false;
   InfoTache t = tacheDoigte(false);
   // Les versions d'avant ce correctif retiraient l'entrée « Lancer avec Windows » : on remet le relais.
@@ -5122,6 +5170,10 @@ bool passerLaMainALaTache(bool parTache) {
 }
 
 int modeAdministrateur(bool oui) {
+  if (paquet::actif()) {  // règle du Store : aucune élévation
+    printf("Le mode administrateur n'existe pas dans la version du Microsoft Store.\n");
+    return 2;
+  }
   if (!estEleve()) {
     printf("Le mode administrateur se règle depuis un programme lancé en administrateur.\n");
     return 2;
@@ -5471,6 +5523,11 @@ int main(int argc, char** argv) {
       MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, f, MAX_PATH);
       return ecrireFichierTexte(f, iconesEnJs()) ? 0 : 1;
     }
+    if (!strcmp(argv[i], "--images-store") && i + 1 < argc) {
+      wchar_t d[MAX_PATH];
+      MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, d, MAX_PATH);
+      return exporterImagesStore(d);
+    }
     if (!strcmp(argv[i], "--exporter-icones") && i + 1 < argc) {
       wchar_t d[MAX_PATH];
       MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, d, MAX_PATH);
@@ -5610,6 +5667,9 @@ int main(int argc, char** argv) {
     return (g_molBloquee == 30 && maxi < 16) ? 0 : 1;
   }
 
+  // Installé par le Store, Windows lance Doigté à l'ouverture de session sans « --demarrage » : la tâche du
+  // paquet ne passe pas d'arguments, c'est le type d'activation qui le dit.
+  if (AGENT && !auDemarrage && paquet::lanceParDemarrage()) auDemarrage = true;
   if (AGENT && passerLaMainALaTache(parTache)) {
     if (fc) PostThreadMessageW(g_filCrochet, WM_QUIT, 0, 0);
     arreterEcriture();
@@ -5639,7 +5699,7 @@ int main(int argc, char** argv) {
     // Ouvert à la main (menu Démarrer, double-clic) alors qu'il tourne déjà : on montre ses réglages plutôt
     // que de ne rien faire.
     if (AGENT && !auDemarrage && !parTache)
-      lancerCommeUtilisateur(dossierExe() + L"\\DoigteReglages.exe", L"", dossierExe());
+      lancerDoigte(dossierExe() + L"\\DoigteReglages.exe", L"", dossierExe());
     if (fc) PostThreadMessageW(g_filCrochet, WM_QUIT, 0, 0);
     arreterEcriture();
     return 0;
@@ -5743,7 +5803,7 @@ int main(int argc, char** argv) {
   if (AGENT && !lireMarque(L"AccueilVu") && !lireMarque(L"AccueilPropose") &&
       GetFileAttributesW(fenetreReglages.c_str()) != INVALID_FILE_ATTRIBUTES) {
     ecrireMarque(L"AccueilPropose", 1);
-    lancerCommeUtilisateur(fenetreReglages, L"--accueil", dossierExe());
+    lancerDoigte(fenetreReglages, L"--accueil", dossierExe());
     ecrire("Premier lancement : l'accueil de 60 secondes s'ouvre dans la fenêtre de réglages.\n\n");
   }
 

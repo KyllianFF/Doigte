@@ -19,6 +19,7 @@
 #include <bcrypt.h>
 #include <urlmon.h>
 #include <wincrypt.h>
+#include "paquet.h"  // installé par le Store : c'est le Store qui met à jour
 #include <wininet.h>
 
 #include <cstdio>
@@ -73,6 +74,7 @@ inline std::string etroit(const std::wstring& w) {
 // permettreEnv = false pour la mise à jour automatique (lancée avec les droits d'administrateur) : seule la source
 // compilée compte, pas une variable d'environnement de la session.
 inline std::wstring source(bool permettreEnv = true) {
+  if (paquet::actif()) return L"";  // Store : ses propres mises à jour, jamais celles de GitHub (règle du Store)
   wchar_t v[1024];
   DWORD n = permettreEnv ? GetEnvironmentVariableW(L"DOIGTE_SOURCE_MAJ", v, 1024) : 0;
   return n && n < 1024 ? std::wstring(v) : std::wstring(DOIGTE_SOURCE_MAJ);
