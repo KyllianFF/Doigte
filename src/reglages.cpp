@@ -800,6 +800,8 @@ void surMessagePage(const std::string& texte) {
     if (quoi == "pave") ShellExecuteW(nullptr, L"open", L"ms-settings:devices-touchpad", nullptr, nullptr, SW_SHOWNORMAL);
     else if (quoi == "fichier") ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + g_chemin + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
     else if (quoi == "dossier") ShellExecuteW(nullptr, L"open", dossierDonnees().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    else if (quoi == "novice")  // l'essai avec un débutant (docs/NOVICES.md) : son résumé se colle dans ce formulaire
+      ShellExecuteW(nullptr, L"open", L"https://github.com/KyllianFF/Doigte/issues/new?template=novice.yml", nullptr, nullptr, SW_SHOWNORMAL);
     else if (quoi == "statistiques")  // le formulaire de ticket du dépôt : la personne y colle le résumé qu'elle a relu
       ShellExecuteW(nullptr, L"open", L"https://github.com/KyllianFF/Doigte/issues/new?template=statistiques.yml", nullptr, nullptr, SW_SHOWNORMAL);
   }

@@ -1,0 +1,62 @@
+name: Essai avec un débutant
+description: Le résultat d'un essai de l'accueil par une personne qui découvre Doigté (docs/NOVICES.md).
+labels: [essai-novice]
+body:
+  - type: markdown
+    attributes:
+      value: "Ce ticket est public. N'indiquez ni le nom ni rien qui permette de reconnaître la personne. Le protocole est dans [docs/NOVICES.md](https://github.com/KyllianFF/Doigte/blob/main/docs/NOVICES.md)."
+  - type: textarea
+    id: resume
+    attributes:
+      label: Résumé de l'accueil
+      description: Collez le texte copié par Doigté à la fin de l'essai (partie A).
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: aide
+    attributes:
+      label: Aide donnée pendant l'accueil
+      options:
+        - Aucune
+        - Un mot ou un geste de la main
+        - Une démonstration
+    validations:
+      required: true
+  - type: dropdown
+    id: rouvrir
+    attributes:
+      label: "Partie B · Rouvrir une application réduite depuis la barre des tâches"
+      options:
+        - Réussi sans aide
+        - Réussi avec aide
+        - Pas réussi
+    validations:
+      required: true
+  - type: dropdown
+    id: plein-ecran
+    attributes:
+      label: "Partie B · Sortir du plein écran (pincer en haut de l'écran)"
+      options:
+        - Réussi sans aide
+        - Réussi avec aide
+        - Pas réussi
+    validations:
+      required: true
+  - type: dropdown
+    id: habitude
+    attributes:
+      label: Habitude du pavé tactile
+      options:
+        - Rarement (souris le plus souvent)
+        - Tous les jours, sans gestes à plusieurs doigts
+        - Tous les jours, avec les gestes de Windows
+  - type: input
+    id: pc
+    attributes:
+      label: Modèle du PC ou du pavé tactile (facultatif)
+  - type: textarea
+    id: observations
+    attributes:
+      label: Ce que vous avez observé
+      description: "Hésitations, mots employés par la personne, geste fait à la place d'un autre, ce qui l'a aidée à comprendre…"

@@ -372,6 +372,7 @@ label.champ{font-size:12px;color:var(--texte2);margin-top:4px}
 .reglage.bloc{flex-direction:column;align-items:stretch;gap:10px}
 .stats-boutons{display:flex;flex-wrap:wrap;gap:8px}
 .stats-apercu{margin:0;padding:12px 14px;max-height:260px;overflow:auto;border:1px solid var(--bord-surface);border-radius:8px;background:var(--fond);font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;color:var(--texte)}
+.accueil-essai{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
 .raccourci{display:inline-flex;gap:4px}
 .puces{display:flex;flex-wrap:wrap;gap:8px}
 .groupes-puces{display:flex;flex-direction:column;gap:14px}.groupe-puces{display:flex;flex-direction:column;gap:6px}
@@ -758,6 +759,8 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
     <div class="groupe-reglages">
       <h2>Aider le projet</h2>
       <div class="liste">
+        <div class="reglage" id="ligne-novice"><div class="texte"><h2>Essai avec un débutant</h2><p>Faites passer l'accueil à quelqu'un qui n'a jamais utilisé Doigté, sans l'aider. Doigté note, pour chaque geste, les essais, le temps et les astuces vues, puis prépare un résumé anonyme à partager.</p></div>
+          <button type="button" class="btn" id="b-essai-novice">Commencer l'essai</button></div>
         <div class="reglage bloc" id="ligne-stats"><div class="texte"><h2>Statistiques anonymes</h2><p>Doigté n'envoie rien tout seul. Il peut résumer ses journaux en nombres, sans nom de programme, de fenêtre ni de règle : vous relisez le résumé, puis vous choisissez de le partager dans un ticket GitHub.</p></div>
           <div class="stats-boutons"><button type="button" class="btn" id="b-stats">Préparer le résumé</button></div>
           <pre class="stats-apercu" id="stats-apercu" tabindex="0" aria-label="Résumé à partager" hidden></pre>
@@ -1061,10 +1064,10 @@ $("b-maj-chercher").addEventListener("click", () => { majTravail = "chercher"; m
 $("b-maj-installer").addEventListener("click", () => { majTravail = "installer"; afficherMaj(); envoyer({ t: "maj-installer" }); });
 
 // Statistiques anonymes : préparées sur demande, relues ici, partagées seulement si on le choisit.
-let statsPartager = false;
+let apresCopie = null;  // après la copie dans le presse-papiers : le formulaire GitHub à ouvrir (« statistiques », « novice »)
 $("b-stats").addEventListener("click", () => { $("b-stats").disabled = true; envoyer({ t: "statistiques" }); });
-$("b-stats-copier").addEventListener("click", () => { statsPartager = false; envoyer({ t: "copier", texte: $("stats-apercu").textContent }); });
-$("b-stats-partager").addEventListener("click", () => { statsPartager = true; envoyer({ t: "copier", texte: $("stats-apercu").textContent }); });
+$("b-stats-copier").addEventListener("click", () => { apresCopie = null; envoyer({ t: "copier", texte: $("stats-apercu").textContent }); });
+$("b-stats-partager").addEventListener("click", () => { apresCopie = "statistiques"; envoyer({ t: "copier", texte: $("stats-apercu").textContent }); });
 function recevoirStatistiques(texte) {
   $("b-stats").disabled = false;
   const vide = !texte;
@@ -1076,7 +1079,7 @@ function recevoirStatistiques(texte) {
 }
 function recevoirCopie(ok) {
   if (!ok) { annoncer("Le résumé n'a pas pu être copié.", true); return; }
-  if (statsPartager) { envoyer({ t: "ouvrir", quoi: "statistiques" }); annoncer("Résumé copié : collez-le dans le formulaire GitHub qui s'ouvre."); }
+  if (apresCopie) { envoyer({ t: "ouvrir", quoi: apresCopie }); annoncer("Résumé copié : collez-le dans le formulaire GitHub qui s'ouvre."); }
   else annoncer("Résumé copié.");
 }
 
@@ -1794,7 +1797,13 @@ const NB_EXERCICES = ETAPES_ACCUEIL.filter((e) => e.mvt).length;
 const AVANCE_MS = 1000, ASTUCE_MS = 3500;
 let accueil = null;  // { i : l'étape, reussi, retour : [texte, classe], astuce, avance, minuteur, minuteurAstuce, montre }
 
-function ouvrirAccueil() { accueil = { i: 0, reussi: false, retour: null, montre: -1 }; montrer("accueil"); afficherAccueil(); }
+// essai : l'essai avec un débutant (Général › Aider le projet, docs/NOVICES.md). L'accueil est le même ; Doigté
+// note pour chaque geste les essais, le temps jusqu'à la réussite, l'astuce vue et le geste passé, et la fin
+// propose un résumé anonyme. Critère de la phase Interface : 8 débutants réussissent les 8 gestes sans aide.
+function ouvrirAccueil(essai = false) {
+  accueil = { i: 0, reussi: false, retour: null, montre: -1, essai, mesures: {}, t0: 0, debut: performance.now() };
+  montrer("accueil"); afficherAccueil();
+}
 function arreterMinuteurs() { if (!accueil) return; clearTimeout(accueil.minuteur); clearTimeout(accueil.minuteurAstuce); }
 function etapeAccueil(i) {
   if (!accueil) return;
@@ -1802,6 +1811,10 @@ function etapeAccueil(i) {
   Object.assign(accueil, { i: Math.min(i, ETAPES_ACCUEIL.length - 1), reussi: false, retour: null, astuce: false, avance: false });
   miroirAccueil.reinit();  // nouvelle étape : le modèle du geste suivant
   const e = ETAPES_ACCUEIL[accueil.i];
+  if (e.mvt) {  // la mesure du geste : la première fois seulement (« Refaire » ne la remet pas à zéro)
+    if (!accueil.mesures[accueil.i]) accueil.mesures[accueil.i] = { essais: 0, ms: null, astuce: false, passe: false };
+    if (accueil.mesures[accueil.i].ms == null) accueil.t0 = performance.now();
+  }
   if (e.astuce) accueil.minuteurAstuce = setTimeout(() => { if (accueil && !accueil.reussi) { accueil.astuce = true; afficherAccueil(); } }, ASTUCE_MS);
   afficherAccueil();
 }
@@ -1874,7 +1887,10 @@ function afficherAccueil() {
       el("button", { type: "button", class: "btn fantome", texte: "Plus tard", onclick: () => montrer("gestes") }));
   } else if (e.mvt) {
     corps.push(el("p", { class: "accueil-consigne", texte: e.consigne }), el("p", { class: "accueil-ou", texte: e.ou }));
-    if (a.astuce && !a.reussi) corps.push(el("p", { class: "accueil-astuce" }, el("span", {}, el("b", { texte: "Astuce : " }), e.astuce)));
+    if (a.astuce && !a.reussi) {
+      corps.push(el("p", { class: "accueil-astuce" }, el("span", {}, el("b", { texte: "Astuce : " }), e.astuce)));
+      if (a.mesures[a.i] && a.mesures[a.i].ms == null) a.mesures[a.i].astuce = true;
+    }
     if (a.reussi) {
       const suivant = el("button", { type: "button", class: "btn prim" + (a.avance ? " avance" : ""), onclick: () => etapeAccueil(a.i + 1) }, el("span", { texte: "Suivant" }));
       if (a.avance) suivant.prepend(el("span", { class: "remplit", style: "--duree:" + AVANCE_MS + "ms", "aria-hidden": "true" }));
@@ -1886,7 +1902,9 @@ function afficherAccueil() {
         const m = e.mvt[0], glisser = m.startsWith("glisser-");
         recevoirGesteAccueil({ doigts: 2, mouvement: glisser ? "glisser" : m, direction: glisser ? m.slice(8) : "" });
       } }));
-      actions.push(lancer(), el("button", { type: "button", class: "btn fantome", texte: "Passer ce geste", onclick: () => etapeAccueil(a.i + 1) }));
+      actions.push(lancer(), el("button", { type: "button", class: "btn fantome", texte: "Passer ce geste", onclick: () => {
+        const m = a.mesures[a.i]; if (m && m.ms == null) m.passe = true;
+        etapeAccueil(a.i + 1); } }));
     }
   } else {
     const ligne = (mvt, texte) => el("li", {}, icGeste(2, mvt), el("span", { texte }));
@@ -1897,8 +1915,16 @@ function afficherAccueil() {
       el("div", { class: "accueil-urgence" }, ic("pause", true), el("b", { texte: "Pause d'urgence" }),
         el("span", {}, el("kbd", { texte: "Ctrl" }), " ", el("kbd", { texte: "Alt" }), " ", el("kbd", { texte: "Échap" })),
         el("span", { texte: "suspend tous les gestes, ou les réactive." })));
-    actions.push(el("button", { type: "button", class: "btn prim", texte: "Voir mes gestes", onclick: () => montrer("gestes") }),
-      el("button", { type: "button", class: "btn fantome", texte: "Recommencer", onclick: () => etapeAccueil(1) }));
+    if (a.essai) {  // l'essai avec un débutant : le résumé à relire, puis à partager
+      const texte = resumeEssai(a);
+      corps.unshift(el("div", { class: "accueil-essai" }, el("b", { texte: "Résultat de l'essai" }),
+        el("pre", { class: "stats-apercu", tabindex: "0", "aria-label": "Résumé de l'essai à partager", texte })));
+      actions.push(el("button", { type: "button", class: "btn prim", texte: "Copier et ouvrir GitHub", onclick: () => { apresCopie = "novice"; envoyer({ t: "copier", texte }); } }),
+        el("button", { type: "button", class: "btn", texte: "Copier seulement", onclick: () => { apresCopie = null; envoyer({ t: "copier", texte }); } }),
+        el("button", { type: "button", class: "btn fantome", texte: "Voir mes gestes", onclick: () => montrer("gestes") }));
+    } else
+      actions.push(el("button", { type: "button", class: "btn prim", texte: "Voir mes gestes", onclick: () => montrer("gestes") }),
+        el("button", { type: "button", class: "btn fantome", texte: "Recommencer", onclick: () => etapeAccueil(1) }));
   }
   $("accueil-corps").replaceChildren(...corps);
   $("accueil-actions").replaceChildren(...actions.filter(Boolean));
@@ -1912,10 +1938,35 @@ function afficherAccueil() {
   }
   requestAnimationFrame(majZoneCapture);
 }
+// Le résumé anonyme d'un essai : la version, la date, et pour chaque geste ce qui s'est passé. Ni nom, ni PC.
+function resumeEssai(a) {
+  const s = (ms) => (ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " s";
+  const lignes = [];
+  let faits = 0, reussis = 0, premier = 0, sansAstuce = 0;
+  ETAPES_ACCUEIL.forEach((e, i) => {
+    if (!e.mvt) return;
+    faits++;
+    const m = a.mesures[i] || { essais: 0, ms: null, astuce: false, passe: true };
+    const essais = m.essais + (m.essais > 1 ? " essais" : " essai");
+    if (m.ms != null) {
+      reussis++; if (m.essais === 1) premier++; if (!m.astuce) sansAstuce++;
+      lignes.push("- " + e.titre + " : réussi au " + (m.essais === 1 ? "1er" : m.essais + "e") + " essai, en " + s(m.ms) + (m.astuce ? ", astuce affichée" : ""));
+    } else lignes.push("- " + e.titre + " : " + (m.passe ? "passé" : "pas fait") + (m.essais ? " après " + essais : " sans essai") + (m.astuce ? ", astuce affichée" : ""));
+  });
+  const duree = Math.round((performance.now() - a.debut) / 1000);
+  return ["Essai avec un débutant · Doigté " + (etat.majVersion || "?") + " · " + new Date().toLocaleDateString("fr-FR"),
+    "Accueil : " + faits + " gestes, " + Math.floor(duree / 60) + " min " + String(duree % 60).padStart(2, "0") + " s", ...lignes,
+    "Réussis : " + reussis + " sur " + faits + " (" + premier + " au premier essai, " + sansAstuce + " sans astuce)."].join("\n");
+}
 function recevoirGesteAccueil(g) {
   const a = accueil, e = ETAPES_ACCUEIL[a.i];
   if (!e.mvt || a.reussi) return;  // hors exercice, ou déjà réussi : le geste ne fait rien
   const mvt = g.mouvement === "glisser" ? "glisser-" + g.direction : g.mouvement, doigts = Number(g.doigts) || 2;
+  const mesure = a.mesures[a.i];
+  if (mesure && mesure.ms == null) {  // un essai de plus ; réussi : le temps depuis l'arrivée sur le geste
+    mesure.essais++;
+    if (g.mouvement && doigts === 2 && e.mvt.includes(mvt)) mesure.ms = performance.now() - a.t0;
+  }
   if (!g.mouvement) a.retour = ["Pas reconnu : recommencez, un peu plus franchement.", "rate"];
   else if (doigts !== 2) a.retour = ["Avec deux doigts seulement : Doigté en a compté " + doigts + ".", "rate"];
   else if (e.mvt.includes(mvt)) {
@@ -2241,6 +2292,7 @@ for (const col of Object.values(ETAPES_ED)) $(col).addEventListener("transitione
   majZoneCapture(); if ($(col).classList.contains("ouverte")) $(col).scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 $("b-nouveau").addEventListener("click", () => { if (doc) ouvrirEditeur(null); });
+$("b-essai-novice").addEventListener("click", () => ouvrirAccueil(true));  // l'accueil, mesuré (docs/NOVICES.md)
 $("b-retour").addEventListener("click", fermerEditeur);
 $("b-enr-fin").addEventListener("click", () => { $("barre-enr-titre").textContent = "Fin de l'enregistrement…"; envoyer({ t: "enregistreur", quoi: "fin" }); });
 $("b-enr-pause").addEventListener("click", () => {
@@ -2306,7 +2358,7 @@ document.addEventListener("keydown", (ev) => {
 });
 window.addEventListener("resize", () => requestAnimationFrame(majZoneCapture));
 $("b-admin").addEventListener("click", () => envoyer({ t: "mode-admin", actif: !((etat.agent && etatAgent && etatAgent.admin) || etat.modeAdmin) }));
-$("b-accueil").addEventListener("click", ouvrirAccueil);
+$("b-accueil").addEventListener("click", () => ouvrirAccueil());  // l'accueil normal (sans mesure)
 // Toast : il attend tant que le pointeur est dessus, puis s'efface 1,5 s après.
 $("annonce").addEventListener("pointerenter", () => clearTimeout(annoncer.m));
 $("annonce").addEventListener("pointerleave", () => { if (!$("annonce").classList.contains("cache")) { clearTimeout(annoncer.m); annoncer.m = setTimeout(() => $("annonce").classList.add("cache"), 1500); } });

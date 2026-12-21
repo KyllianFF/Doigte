@@ -28,6 +28,7 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
   - Macro : le film marque l'étape ouverte et l'ouvre au clic ; les outils d'une étape sont rangés en trois groupes (déplacer, délai, supprimer).
 - Version Microsoft Store (paquet MSIX) : les mêmes programmes reconnaissent qu'ils sont installés par le Store. Le démarrage avec Windows passe par la tâche de démarrage du paquet, les mises à jour par le Store, et les données vont dans le dossier du paquet. Le mode administrateur n'existe pas dans cette version, car le Store n'accepte pas d'élévation.
 - Site public : https://kyllianff.github.io/Doigte/ et sa politique de confidentialité.
+- Essai avec un débutant (Général › Aider le projet) : l'accueil en mode mesuré note, pour chaque geste, les essais, le temps, l'astuce vue et le geste passé, puis prépare un résumé anonyme à partager dans le formulaire « Essai avec un débutant ». Protocole dans docs/NOVICES.md.
 
 ## [0.1.6] - 2026-12-20
 

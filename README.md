@@ -74,6 +74,7 @@ Le résultat est dans `bin\`. Les détails sont dans le [guide de développement
 ## Documentation
 
 - [Guide de développement](docs/DEVELOPPEMENT.md) : programmes, format des règles, compilation, auto-tests.
+- [Essai avec des débutants](docs/NOVICES.md) : faire passer l'accueil mesuré à quelqu'un qui découvre Doigté, et partager le résultat.
 - [Journal des versions](CHANGELOG.md).
 
 ## Participer à la bêta
