@@ -19,6 +19,11 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 - 43 actions Windows rangées en cinq catégories (son et musique, fenêtres et bureaux, captures, Windows, navigateur et documents), pour l'action d'un geste comme pour une étape de macro.
 - Les étapes d'une macro se réordonnent en les glissant par leur poignée.
 - Les listes déroulantes suivent le style et le thème de l'interface.
+- Refonte de la mise en page (thème, couleurs et polices inchangés) :
+  - Mes gestes : chaque ligne en quatre colonnes alignées (geste, flèche, action, interrupteur) ; recherche et boutons sur une ligne qui passe à la ligne sans chevauchement ; la version en clair sous le nom.
+  - Éditeur : l'aperçu reste visible en défilant, le pied (Supprimer, Annuler, Enregistrer) reste en bas, les étapes s'ouvrent en glissant, les actions ont toutes la même hauteur, les mouvements sont centrés.
+  - Les messages (conflit, zone, étape à compléter) s'affichent sous la section qu'ils concernent ; un conflit qui apparaît se signale par une courte secousse, un geste reconnu par une impulsion.
+  - Macro : le film marque l'étape ouverte et l'ouvre au clic ; les outils d'une étape sont rangés en trois groupes (déplacer, délai, supprimer).
 - Version Microsoft Store (paquet MSIX) : les mêmes programmes reconnaissent qu'ils sont installés par le Store. Le démarrage avec Windows passe par la tâche de démarrage du paquet, les mises à jour par le Store, et les données vont dans le dossier du paquet. Le mode administrateur n'existe pas dans cette version, car le Store n'accepte pas d'élévation.
 - Site public : https://kyllianff.github.io/Doigte/ et sa politique de confidentialité.
 
