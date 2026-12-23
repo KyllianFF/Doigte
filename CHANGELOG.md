@@ -104,7 +104,9 @@ Première version publique.
 - Mode administrateur, pour agir sur les fenêtres lancées en administrateur.
 - Installeur unique, avec désinstallation, et mises à jour vérifiées par signature.
 
-[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.6...HEAD
+[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.8
+[0.1.7]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.7
 [0.1.6]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.6
 [0.1.5]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.5
 [0.1.4]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.4
