@@ -3963,6 +3963,7 @@ void terminer(const char* raison) {
 // se lèvent, même si le déplacement commence au milieu d'un geste.
 void annulerGesteEnCours();  // plus bas
 bool g_deplacementFenetre = false, g_ignorerJusquALever = false;
+HWND g_fenetreDeplacee = nullptr;
 bool boutonEnfonce() {
   return ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
 }
@@ -3970,18 +3971,39 @@ void ignorerGeste(const char* raison) {
   if (!g_ignorerJusquALever) ecrire("%s · geste ignoré : %s.\n", horodatage().c_str(), raison);
   g_ignorerJusquALever = true;
   annulerGesteEnCours();
+  if (g_hwnd) SetTimer(g_hwnd, MINUTEUR_RELACHE, DELAI_RELACHE_MS, nullptr);
 }
-void CALLBACK surDeplacementFenetre(HWINEVENTHOOK, DWORD evenement, HWND, LONG, LONG, DWORD, DWORD) {
+void CALLBACK surDeplacementFenetre(HWINEVENTHOOK, DWORD evenement, HWND f, LONG, LONG, DWORD, DWORD) {
   g_deplacementFenetre = evenement == EVENT_SYSTEM_MOVESIZESTART;
+  g_fenetreDeplacee = g_deplacementFenetre ? f : nullptr;
   if (g_deplacementFenetre && g_s.actif) ignorerGeste("une fenêtre est déplacée ou redimensionnée");
+}
+
+// La fin d'un déplacement peut ne jamais être annoncée (fenêtre détruite ou programme arrêté en plein déplacement) : on
+// demande alors à Windows si la fenêtre est encore déplacée. Un déplacement à la souris reste couvert par boutonEnfonce.
+void verifierDeplacement() {
+  if (!g_deplacementFenetre || !g_fenetreDeplacee) return;
+  DWORD fil = GetWindowThreadProcessId(g_fenetreDeplacee, nullptr);
+  GUITHREADINFO i{sizeof i};
+  if (fil && (!GetGUIThreadInfo(fil, &i) || (i.flags & GUI_INMOVESIZE))) return;
+  g_deplacementFenetre = false;
+  g_fenetreDeplacee = nullptr;
+  ecrire("%s · déplacement de fenêtre terminé sans que Windows l'annonce : les gestes reprennent.\n", horodatage().c_str());
+}
+// Tous les doigts sont levés, ou le pavé n'envoie plus rien : Doigté écoute de nouveau.
+void finIgnorer() {
+  g_ignorerJusquALever = false;
+  if (g_hwnd) KillTimer(g_hwnd, MINUTEUR_RELACHE);
 }
 
 void surTrame(std::vector<Contact>& actifs) {
   if (g_pause) return;  // en pause, Doigté ne réagit à rien
   if (g_ignorerJusquALever) {  // déplacement ou clic tenu : on attend que tous les doigts se lèvent
-    if (actifs.empty()) g_ignorerJusquALever = false;
+    if (actifs.empty()) finIgnorer();
+    else if (g_hwnd) SetTimer(g_hwnd, MINUTEUR_RELACHE, DELAI_RELACHE_MS, nullptr);  // le pavé se tait : doigts levés
     return;
   }
+  if (actifs.size() >= 2) verifierDeplacement();
   if (actifs.size() >= 2 && (g_deplacementFenetre || boutonEnfonce())) {
     ignorerGeste(g_deplacementFenetre ? "une fenêtre est déplacée ou redimensionnée"
                                       : "un bouton est enfoncé (déplacement, sélection ou clic droit au pavé)");
@@ -4127,6 +4149,11 @@ void envoyerContacts(const std::vector<Contact>& actifs, double rapport) {
 struct Assemblage { int attendu = 0; std::vector<std::pair<bool, Contact>> recus; };
 std::map<HANDLE, Assemblage> g_assemblages;
 
+// Hors geste, une trame à un seul doigt ne sert à rien (pavé miroir : un doigt se montre aussi). Sauf quand on attend
+// le lever des doigts : le dernier levé s'annonce dans une trame à un seul contact. Sans elle, Doigté restait sourd
+// jusqu'à ce que deux doigts se lèvent exactement ensemble (retour d'essai).
+bool trameUnDoigtInutile(bool flux) { return !g_s.actif && !g_ignorerJusquALever && !flux; }
+
 void surRapportHid(const RAWINPUT* ri) {
   Pave* p = pave(ri->header.hDevice);
   if (!p) return;
@@ -4149,7 +4176,7 @@ void surRapportHid(const RAWINPUT* ri) {
         // Mesuré sur un vrai pavé : deux trames sur trois ne portent qu'un doigt (le curseur
         // qui bouge). Hors geste, aucun geste ne peut naître d'un seul doigt : on s'arrête là, sans
         // décoder les contacts.
-        if (nb == 1 && !g_s.actif && !flux) {  // (pavé miroir : un doigt se montre aussi)
+        if (nb == 1 && trameUnDoigtInutile(flux)) {
           a.attendu = 0;
           g_unDoigt = true;
           continue;
@@ -4345,6 +4372,31 @@ int testerBloquants() {
     verifier("déplacement fini, doigts toujours posés : toujours rien", !g_s.actif && g_ignorerJusquALever);
     surTrame(aucun);
     verifier("doigts levés : Doigté écoute de nouveau", !g_ignorerJusquALever);
+    // Retour d'essai : les doigts se lèvent presque toujours l'un après l'autre. Les trames passent par le même
+    // tri que dans surRapportHid ; la dernière annonce un seul contact, déjà levé.
+    auto trame = [](size_t annonces, std::vector<Contact> poses) {
+      if (annonces == 1 && trameUnDoigtInutile(false)) return;
+      surTrame(poses);
+    };
+    surDeplacementFenetre(nullptr, EVENT_SYSTEM_MOVESIZESTART, nullptr, 0, 0, 0, 0);
+    trame(2, deux);
+    surDeplacementFenetre(nullptr, EVENT_SYSTEM_MOVESIZEEND, nullptr, 0, 0, 0, 0);
+    trame(1, {deux[0]});
+    verifier("un doigt levé, l'autre posé : toujours rien", !g_s.actif && g_ignorerJusquALever);
+    trame(1, {});
+    verifier("doigts levés l'un après l'autre : Doigté écoute de nouveau", !g_ignorerJusquALever);
+    trame(2, deux);
+    verifier("et le geste suivant est pris", g_s.actif);
+    annulerGesteEnCours();
+    // Une fenêtre détruite en plein déplacement : la fin n'est jamais annoncée.
+    HWND g = CreateWindowExW(0, wc.lpszClassName, L"Doigté · fenêtre disparue", WS_OVERLAPPEDWINDOW, 0, 0, 200, 100, nullptr, nullptr,
+                             wc.hInstance, nullptr);
+    surDeplacementFenetre(nullptr, EVENT_SYSTEM_MOVESIZESTART, g, 0, 0, 0, 0);
+    DestroyWindow(g);
+    trame(2, deux);
+    verifier("déplacement sans fin annoncée : le geste est pris", g_s.actif && !g_deplacementFenetre);
+    annulerGesteEnCours();
+    g_ignorerJusquALever = false;
   }
 
   printf("Test 5 · une question en attente est ramenée, jamais forcée\n");
@@ -4477,7 +4529,10 @@ LRESULT CALLBACK procedure(HWND h, UINT m, WPARAM w, LPARAM l) {
         releverConso();
         return 0;
       }
-      if (w == MINUTEUR_RELACHE) terminer("plus de données du pavé");
+      if (w == MINUTEUR_RELACHE) {
+        if (g_ignorerJusquALever) finIgnorer();
+        else terminer("plus de données du pavé");
+      }
       else if (w == MINUTEUR_QUEUE) {
         KillTimer(h, MINUTEUR_QUEUE);
         if (!g_s.actif) {

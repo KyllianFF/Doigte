@@ -4,6 +4,12 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+## [0.1.8] - 2026-12-23
+
+### Corrigé
+- Les gestes ne cessent plus d'être reconnus par moments. Après un clic tenu ou une fenêtre déplacée avec deux doigts sur le pavé, Doigté pouvait rester sourd jusqu'à ce que deux doigts se lèvent exactement en même temps (défaut apparu en 0.1.6).
+- Une fenêtre qui disparaît pendant son déplacement ne bloque plus les gestes.
+
 ### Ajouté
 - Le site et le README renvoient vers Doigté sur le Microsoft Store.
 
