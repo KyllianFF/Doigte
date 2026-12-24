@@ -16,7 +16,7 @@ Sur la **barre de titre** d'une fenêtre, à deux doigts :
 | Glisser vers le bas | Réduire |
 | Glisser à gauche / à droite | Ancrer sur la moitié de l'écran (ou revenir) |
 | Écarter | Plein écran (F11) |
-| Pincer | Fermer |
+| Pincer | Fermer (sur un onglet : cet onglet seulement) |
 | Pincer, marquer une pause, pincer encore | Forcer la fermeture d'une application bloquée |
 
 Sur un **bouton de la barre des tâches** : glisser vers le haut rouvre l'application, pincer la ferme. En **plein écran**, pincer en haut de l'écran en sort.

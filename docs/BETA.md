@@ -40,6 +40,7 @@ Essayez « pincer » et « glisser vers le haut » sur la barre de titre de : Ch
 - chaque barre de titre réagit ; l'application administrateur affiche la bulle ambre (ou agit, en mode administrateur) ;
 - les mêmes gestes faits **hors** des barres de titre (au milieu d'une page, sur le bureau) ne font jamais rien qu'ils ne devraient pas ;
 - une application figée ne fige pas Doigté ;
+- pincer sur un onglet (navigateur, Explorateur, Terminal, Bloc-notes) ne ferme que cet onglet ; pincer à côté, sur la barre de titre, ferme la fenêtre ;
 - déplacer ou redimensionner une fenêtre au pavé (clic tenu, ou glisser à deux doigts sur la barre de titre en tenant le clic) ne déclenche jamais de geste ; le journal montre `geste ignoré`.
 
 ## Test 4 · Plusieurs écrans

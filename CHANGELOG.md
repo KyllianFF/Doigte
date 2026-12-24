@@ -4,6 +4,8 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+## [0.1.9] - 2026-12-24
+
 ### Ajouté
 - Pincer un onglet ne ferme que cet onglet, dans Chrome, Edge, Brave, Opera, Vivaldi, Firefox, l'Explorateur, le Terminal et le Bloc-notes. Un onglet n'est jamais fermé de force, et deux doigts font toujours défiler la barre d'onglets. L'option « Pincer un onglet ne ferme que lui » est dans Général.
 
@@ -110,7 +112,8 @@ Première version publique.
 - Mode administrateur, pour agir sur les fenêtres lancées en administrateur.
 - Installeur unique, avec désinstallation, et mises à jour vérifiées par signature.
 
-[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.8...HEAD
+[Non publié]: https://github.com/KyllianFF/Doigte/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.9
 [0.1.8]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.8
 [0.1.7]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.7
 [0.1.6]: https://github.com/KyllianFF/Doigte/releases/tag/v0.1.6
