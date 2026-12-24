@@ -353,7 +353,7 @@ std::string categorieAction(const std::string& a) {
     return "sans effet : autre raison";
   }
   static const char* connues[] = {"réduire", "agrandir", "moitié gauche", "moitié droite", "taille d'avant", "plein écran",
-                                  "quitter le plein écran", "sortir du plein écran", "fermer", "forcer la fermeture",
+                                  "quitter le plein écran", "sortir du plein écran", "fermer l'onglet", "fermer", "forcer la fermeture",
                                   "touches", "lancer", "ouvrir", "macro"};
   for (const char* k : connues)
     if (debut(k)) return std::string(k) == "ouvrir" ? "rouvrir depuis la barre des tâches" : k;

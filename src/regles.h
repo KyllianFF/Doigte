@@ -208,6 +208,7 @@ struct Reglages {
   // des fichiers déjà écrits vaut « aucun ».
   std::string affichage = "bulle";
   bool forcer = true;    // le 2e cran de pincement peut forcer la fermeture
+  bool ongletSeul = true;  // pincer un onglet ne ferme que cet onglet (absent du fichier : oui)
   // Applications où écarter envoie F11 : ailleurs, la touche a un autre sens.
   std::vector<std::string> pleinEcran = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe",
                                          "explorer.exe", "vlc.exe", "mpc-hc64.exe", "windowsterminal.exe"};
@@ -237,6 +238,7 @@ inline bool lireRegles(const std::string& texte, std::vector<Regle>& sortie, std
     if (rg.affichage != "bulle" && rg.affichage != "pointeur" && rg.affichage != "aucun")
       return erreur = "« affichage » vaut « bulle », « pointeur » ou « aucun », pas « " + rg.affichage + " »", false;
     rg.forcer = g->booleen("forcer_fermeture", true);
+    rg.ongletSeul = g->booleen("fermer_onglet_seul", true);
     if (const json::Valeur* pe = g->champ("plein_ecran")) {
       if (pe->type != json::Valeur::Liste) return erreur = "« plein_ecran » doit être une liste de programmes", false;
       rg.pleinEcran.clear();
@@ -335,7 +337,7 @@ inline bool lireRegles(const std::string& texte, std::vector<Regle>& sortie, std
 // Les gestes du MVP, tels que décidés et essayés sur un vrai pavé.
 inline const char* REGLES_PAR_DEFAUT = R"JSON({
   "version": 1,
-  "reglages": { "affichage": "bulle", "forcer_fermeture": true, "plein_ecran": ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "explorer.exe", "vlc.exe", "mpc-hc64.exe", "windowsterminal.exe"] },
+  "reglages": { "affichage": "bulle", "forcer_fermeture": true, "fermer_onglet_seul": true, "plein_ecran": ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "explorer.exe", "vlc.exe", "mpc-hc64.exe", "windowsterminal.exe"] },
   "aide": "Chaque règle : contexte + geste = action. Zones : barre de titre, haut du plein écran, barre des tâches, bureau, application, partout. Mouvements : glisser (direction : haut, bas, gauche, droite, haut-gauche, haut-droite, bas-gauche, bas-droite), pincer, pincer-2e-cran, écarter, toucher, toucher-long. Actions : agrandir-ou-taille-d-avant, réduire, moitié-gauche, moitié-droite, haut-gauche, haut-droite, bas-gauche, bas-droite, centrer, rétrécir (valeur : largeur en %, 60 par défaut), plein-écran, sortir-plein-écran, fermer, forcer-fermeture, ouvrir-depuis-la-barre, touches (valeur : \"Ctrl+Maj+T\"), lancer (valeur : programme ou adresse), macro (etapes : [{ \"faire\": \"touches\", \"valeur\": \"Ctrl+Entrée\" }, { \"faire\": \"attendre\", \"ms\": 500 }] ; faire : touches, texte, attendre, afficher, lancer, cliquer), rien. Une règle limitée à une application (\"application\": \"outlook.exe\") passe avant une règle de zone, qui passe avant « partout ». À deux doigts, seuls la barre de titre, le haut du plein écran, la barre des tâches et le bureau sont permis : ailleurs, deux doigts servent à défiler et zoomer. Doigté relit ce fichier au geste suivant chaque enregistrement ; en cas d'erreur, il garde les règles d'avant et l'indique.",
   "regles": [
     { "nom": "Agrandir / Restaurer", "contexte": { "zone": "barre de titre" }, "geste": { "doigts": 2, "mouvement": "glisser", "direction": "haut" }, "action": { "type": "agrandir-ou-taille-d-avant" } },

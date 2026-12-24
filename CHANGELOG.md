@@ -4,6 +4,12 @@ Ce fichier suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le [
 
 ## [Non publié]
 
+### Ajouté
+- Pincer un onglet ne ferme que cet onglet, dans Chrome, Edge, Brave, Opera, Vivaldi, Firefox, l'Explorateur, le Terminal et le Bloc-notes. Un onglet n'est jamais fermé de force, et deux doigts font toujours défiler la barre d'onglets. L'option « Pincer un onglet ne ferme que lui » est dans Général.
+
+### Modifié
+- Dans le Terminal, pincer sur un onglet fermait toute la fenêtre : seul l'onglet se ferme.
+
 ## [0.1.8] - 2026-12-23
 
 ### Corrigé

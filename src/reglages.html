@@ -717,6 +717,8 @@ body.mode-barre .app,body.mode-barre #annonce{display:none}
           <div class="segments" role="group" aria-label="Retour visuel" id="f-affichage" style="min-width:250px"></div></div>
         <div class="reglage"><div class="texte"><h2>Forcer la fermeture par double pincement</h2><p>Pincer, marquer une pause et pincer encore ferme de force une application bloquée. Jamais l'Explorateur ni les processus de Windows.</p></div>
           <button type="button" class="inter" role="switch" aria-checked="true" id="s-forcer" aria-label="Forcer la fermeture par double pincement"><span></span></button></div>
+        <div class="reglage"><div class="texte"><h2>Pincer un onglet ne ferme que lui</h2><p>Dans les navigateurs, l'Explorateur, le Terminal et le Bloc-notes. Ailleurs sur la barre de titre, pincer ferme la fenêtre.</p></div>
+          <button type="button" class="inter" role="switch" aria-checked="true" id="s-onglet" aria-label="Pincer un onglet ne ferme que lui"><span></span></button></div>
         <div class="reglage"><div class="texte"><h2>Pause d'urgence</h2><p>Suspend ou réactive tous les gestes, depuis n'importe quelle application.</p></div>
           <span class="raccourci"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Échap</kbd></span></div>
       </div>
@@ -1655,6 +1657,7 @@ function afficherGeneral() {
   $("f-affichage").replaceChildren(...AFFICHAGES.map(([id, nom]) => el("button", { type: "button", "aria-pressed": String(aff === id), texte: nom,
     onclick: () => { const r = reglages(); r.affichage = id; delete r.pointeur; enregistrer({ bulle: "La bulle affichera l'action près du pointeur.", pointeur: "Le pointeur prendra l'icône de l'action.", aucun: "Plus de retour visuel pendant les gestes." }[id]); afficherGeneral(); } })));
   $("s-forcer").setAttribute("aria-checked", String(g.forcer_fermeture !== false));
+  $("s-onglet").setAttribute("aria-checked", String(g.fermer_onglet_seul !== false));
   const liste = (Array.isArray(g.plein_ecran) ? g.plein_ecran : F11_CONNUES).map(programme);
   $("f11").replaceChildren(...[...new Set([...F11_CONNUES, ...liste])].map((a) => {
     const on = liste.includes(a);
@@ -2325,6 +2328,7 @@ const NOMS_TOUCHES = { Enter: "Entrée", Escape: "Échap", " ": "Espace", Backsp
   MediaTrackPrevious: "Précédent", MediaStop: "Arrêt", ContextMenu: "Menu" };
 habiller($("f-appli"));  // le menu des applications, aux couleurs de l'interface
 champTouches($("f-touches-texte"), () => afficherEditeur());  // la combinaison appuyée s'écrit d'elle-même (Win compris)
+$("s-onglet").addEventListener("click", () => { if (!doc) return; const r = reglages(), on = r.fermer_onglet_seul !== false; r.fermer_onglet_seul = !on; enregistrer(on ? "Pincer un onglet suit de nouveau la barre de titre." : "Pincer un onglet ne ferme que cet onglet."); afficherGeneral(); });
 $("s-forcer").addEventListener("click", () => { if (!doc) return; const r = reglages(), on = r.forcer_fermeture !== false; r.forcer_fermeture = !on; enregistrer(on ? "Le double pincement fermera normalement." : "Le double pincement peut de nouveau forcer la fermeture."); afficherGeneral(); });
 $("s-demarrage").addEventListener("click", () => envoyer({ t: "demarrage", actif: !etat.demarrage }));
 $("b-fen-reduire").addEventListener("click", () => envoyer({ t: "fenetre", quoi: "reduire" }));

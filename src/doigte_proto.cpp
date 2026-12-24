@@ -489,8 +489,17 @@ struct Contexte {
   std::vector<HWND> fenetresBouton;
   std::string trouveePar;  // « identifiant » (exact) ou « nom » (repli)
   bool estTitre() const { return zone.rfind("barre de titre", 0) == 0; }
+  // L'onglet sous le pointeur (navigateur, Explorateur…) : pincer ne ferme que lui. ongletVise : un pincement y a
+  // commencé ; le bouclier n'est posé qu'à ce moment, pour que deux doigts fassent toujours défiler la barre d'onglets.
+  IUIAutomationElement* onglet = nullptr;
+  bool ongletVise = false;
+  void liberer() {
+    if (el) el->Release();
+    if (onglet) onglet->Release();
+    el = onglet = nullptr;
+  }
   bool estHautPleinEcran() const { return zone == "haut du plein écran"; }
-  bool bouclierUtile() const { return estTitre() || estHautPleinEcran(); }
+  bool bouclierUtile() const { return estTitre() || estHautPleinEcran() || ongletVise; }
 };
 
 // Plein écran (F11, vidéo…) : la fenêtre couvre tout le moniteur, barre des tâches comprise, sans être
@@ -542,11 +551,11 @@ LRESULT zoneEffective(HWND h, HWND r, POINT pt) {
   return hit;
 }
 
-bool dansBandeHaute(HWND r, POINT pt) {
+bool dansBandeHaute(HWND r, POINT pt, int hauteur = 32) {
   if (IsIconic(r)) return false;
   RECT f{};
   if (FAILED(DwmGetWindowAttribute(r, DWMWA_EXTENDED_FRAME_BOUNDS, &f, sizeof f))) GetWindowRect(r, &f);
-  int bande = MulDiv(32, int(GetDpiForWindow(r)), 96);
+  int bande = MulDiv(hauteur, int(GetDpiForWindow(r)), 96);
   return pt.y >= f.top && pt.y < f.top + bande;
 }
 
@@ -573,6 +582,122 @@ void completerForcer(Contexte& c) {
 std::vector<HWND> fenetresDuBouton(IUIAutomationElement* el, const std::string& nomBouton, bool* boutonAppli,
                                    std::string* trouveePar);  // plus bas, avec « rouvrir »
 bool fenetreInaccessible(HWND w, std::string* exe);              // plus bas, avec la bulle
+
+// --- Onglets : pincer un onglet ne ferme que lui ------------------------------------------------------------
+// Les programmes dont le haut de la fenêtre porte des onglets qui se ferment. Une liste, car ailleurs un « onglet »
+// peut être autre chose : ceux du ruban d'Office, par exemple, ne se ferment pas.
+bool appliAOnglets(const std::string& exe) {
+  static const char* connues[] = {"chrome.exe", "msedge.exe", "brave.exe", "opera.exe", "vivaldi.exe", "firefox.exe",
+                                  "explorer.exe", "windowsterminal.exe", "notepad.exe"};
+  for (const char* x : connues)
+    if (exe == x) return true;
+  return false;
+}
+
+// L'onglet sous ce point (à libérer), ou nullptr. Le bouton Fermer d'un onglet fait partie de l'onglet.
+IUIAutomationElement* ongletSous(POINT pt) {
+  if (!g_uia) return nullptr;
+  IUIAutomationElement* cur = nullptr;
+  IUIAutomationTreeWalker* marche = nullptr;
+  g_uia->get_ControlViewWalker(&marche);
+  if (FAILED(g_uia->ElementFromPoint(pt, &cur))) cur = nullptr;
+  for (int i = 0; cur && i < 6; i++) {
+    CONTROLTYPEID type = 0;
+    cur->get_CurrentControlType(&type);
+    if (type == UIA_TabItemControlTypeId) break;
+    IUIAutomationElement* parent = nullptr;
+    if (marche && type != UIA_WindowControlTypeId && type != UIA_DocumentControlTypeId && i < 5) marche->GetParentElement(cur, &parent);
+    cur->Release();
+    cur = parent;
+  }
+  if (marche) marche->Release();
+  if (cur) return cur;
+  // Explorateur, Terminal, Bloc-notes : la barre d'onglets est un îlot dans sa propre fenêtre, que ElementFromPoint ne
+  // détaille pas toujours. On cherche alors, dans cet îlot seulement, l'onglet dont le rectangle contient le point.
+  HWND h = WindowFromPoint(pt);
+  wchar_t classe[128]{};
+  if (h) GetClassNameW(h, classe, 128);
+  if (!wcsstr(classe, L"DesktopChildSiteBridge") && !wcsstr(classe, L"DesktopWindowContentBridge")) return nullptr;
+  IUIAutomationElement *ilot = nullptr, *trouve = nullptr;
+  IUIAutomationCondition* cond = nullptr;
+  IUIAutomationElementArray* liste = nullptr;
+  VARIANT v;
+  VariantInit(&v);
+  v.vt = VT_I4;
+  v.lVal = UIA_TabItemControlTypeId;
+  if (SUCCEEDED(g_uia->ElementFromHandle(h, &ilot)) && ilot &&
+      SUCCEEDED(g_uia->CreatePropertyCondition(UIA_ControlTypePropertyId, v, &cond)) && cond &&
+      SUCCEEDED(ilot->FindAll(TreeScope_Descendants, cond, &liste)) && liste) {
+    int n = 0;
+    liste->get_Length(&n);
+    for (int i = 0; i < n && !trouve; i++) {
+      IUIAutomationElement* e = nullptr;
+      RECT z{};
+      if (FAILED(liste->GetElement(i, &e)) || !e) continue;
+      if (SUCCEEDED(e->get_CurrentBoundingRectangle(&z)) && PtInRect(&z, pt)) trouve = e;
+      else e->Release();
+    }
+  }
+  if (liste) liste->Release();
+  if (cond) cond->Release();
+  if (ilot) ilot->Release();
+  return trouve;
+}
+
+// Ferme cet onglet : son bouton Fermer d'abord, reconnu par son identifiant (son nom dépend de la langue). Sinon (onglet
+// trop étroit pour montrer son bouton, Firefox), le clic du milieu, qui ferme un onglet dans tous ces programmes ; et
+// seulement si le pointeur est encore sur ce même onglet.
+bool fermerOnglet(IUIAutomationElement* onglet, std::string* comment) {
+  IUIAutomationCondition* cond = nullptr;
+  IUIAutomationElementArray* boutons = nullptr;
+  VARIANT v;
+  VariantInit(&v);
+  v.vt = VT_I4;
+  v.lVal = UIA_ButtonControlTypeId;
+  bool ok = false;
+  if (SUCCEEDED(g_uia->CreatePropertyCondition(UIA_ControlTypePropertyId, v, &cond)) && cond &&
+      SUCCEEDED(onglet->FindAll(TreeScope_Descendants, cond, &boutons)) && boutons) {
+    int n = 0;
+    boutons->get_Length(&n);
+    for (int i = 0; i < n && !ok; i++) {
+      IUIAutomationElement* b = nullptr;
+      if (FAILED(boutons->GetElement(i, &b)) || !b) continue;
+      BSTR id = nullptr, classe = nullptr;
+      b->get_CurrentAutomationId(&id);
+      b->get_CurrentClassName(&classe);
+      if ((id && wcsstr(id, L"Close")) || (classe && wcsstr(classe, L"Close"))) {
+        IUIAutomationInvokePattern* inv = nullptr;
+        if (SUCCEEDED(b->GetCurrentPatternAs(UIA_InvokePatternId, __uuidof(IUIAutomationInvokePattern),
+                                             reinterpret_cast<void**>(&inv))) && inv) {
+          HRESULT hr = inv->Invoke();
+          ok = SUCCEEDED(hr);
+          if (!ok) ecrire("    onglet : le bouton Fermer a refusé (0x%08lX)\n", static_cast<unsigned long>(hr));
+          inv->Release();
+        }
+      }
+      SysFreeString(id);
+      SysFreeString(classe);
+      b->Release();
+    }
+  }
+  if (boutons) boutons->Release();
+  if (cond) cond->Release();
+  if (ok) return *comment = "bouton Fermer", true;
+  POINT pt;
+  GetCursorPos(&pt);
+  BOOL meme = FALSE;
+  if (IUIAutomationElement* ici = ongletSous(pt)) {
+    g_uia->CompareElements(ici, onglet, &meme);
+    ici->Release();
+  }
+  if (!meme) return *comment = "le pointeur n'est plus sur cet onglet", false;
+  INPUT in[2]{};
+  in[0].type = in[1].type = INPUT_MOUSE;
+  in[0].mi.dwFlags = MOUSEEVENTF_MIDDLEDOWN;
+  in[1].mi.dwFlags = MOUSEEVENTF_MIDDLEUP;
+  *comment = "clic du milieu";
+  return SendInput(2, in, sizeof(INPUT)) == 2;
+}
 
 Contexte resoudreContexte() {
   Contexte c;
@@ -646,6 +771,9 @@ Contexte resoudreContexte() {
   else if (c.hit == -99) c.zone = "application figée";
   else if (g_opt.repli && c.hit == HTCLIENT && dansBandeHaute(r, pt)) c.zone = "barre de titre (repli)";
   else c.zone = "application";
+  // UI Automation n'est interrogée que dans la bande des onglets : jamais sur le contenu d'une page web.
+  if (g_reglages.ongletSeul && (c.hit == HTCAPTION || c.hit == HTCLIENT) && appliAOnglets(c.exe) && dansBandeHaute(r, pt, 48))
+    c.onglet = ongletSous(pt);
   return c;
 }
 
@@ -1267,7 +1395,7 @@ const Regle* trouverRegle(Geste g, const Contexte& c, size_t doigts) {
 // l'action (agrandie ou non, déjà sur un côté, application connue pour F11…).
 enum Action { RIEN, AGRANDIR, F11, SORTIR_F11, FERMER, FORCER, REDUIRE, RESTAURER, RETABLIR, GAUCHE, DROITE, OUVRIR,
               TOUCHES, LANCER, MACRO, HAUT_GAUCHE, HAUT_DROITE, BAS_GAUCHE, BAS_DROITE, CENTRER, RETRECIR,
-              RAMENER };  // test bloquant n° 5 : ramener la question en attente (« Enregistrer ? ») au lieu de fermer ou forcer
+              FERMER_ONGLET, RAMENER };  // RAMENER, test bloquant n° 5 : ramener la question en attente (« Enregistrer ? ») au lieu de fermer ou forcer
 // Les positions de ancrer() des actions de fenêtre (quarts d'écran, centre, colonne de lecture).
 int codeAncrage(Action a) {
   return a == HAUT_GAUCHE ? 2 : a == HAUT_DROITE ? 3 : a == BAS_GAUCHE ? 4 : a == BAS_DROITE ? 5 : a == CENTRER ? 6 : 7;
@@ -1771,6 +1899,17 @@ Plan planifier(Geste g, const Contexte& c, size_t doigts) {
   auto non = [](std::string pourquoi) { return Plan{RIEN, "aucune (" + pourquoi + ")"}; };
   if (g == Geste::Aucun) return non("geste annulé ou trop petit");
   if (c.zone == "fenêtre administrateur") return non("fenêtre administrateur : Windows empêche Doigté d'y agir");
+  // Sur un onglet, le geste « Fermer » de la barre de titre ne ferme que l'onglet, même au 2e cran : jamais de force.
+  if (c.onglet && doigts == 2 && (g == Geste::Pincer || g == Geste::PincerFort)) {
+    Contexte t = c;
+    t.zone = "barre de titre";
+    if (const Regle* f = trouverRegle(Geste::Pincer, t, doigts); f && f->action == "fermer") {
+      if (g_sansEchec) return non("mode sans échec, gestes de fermeture coupés : " + g_raisonSansEchec);
+      if (HWND q = GetLastActivePopup(c.racine); !IsWindowEnabled(c.racine) && q && q != c.racine && IsWindowVisible(q))
+        return {RAMENER, "ramener la question en attente (une boîte de dialogue attend : rien n'est fermé)"};
+      return {FERMER_ONGLET, "fermer l'onglet"};
+    }
+  }
   const Regle* r = trouverRegle(g, c, doigts);
   if (!r) return non(doigts == 2 ? "pas de règle ici" : std::to_string(doigts) + " doigts : pas de règle ici");
   const std::string& a = r->action;
@@ -1876,6 +2015,12 @@ std::string executer(Geste g, Contexte& c, size_t doigts) {
         ok = TerminateProcess(proc, 1) != FALSE;
         CloseHandle(proc);
       }
+      break;
+    }
+    case FERMER_ONGLET: {  // pas compté par le mode sans échec : un onglet se rouvre (Ctrl+Maj+T)
+      std::string comment;
+      ok = fermerOnglet(c.onglet, &comment);
+      quoi += " (" + comment + ")";
       break;
     }
     case GAUCHE: ok = moitie(c.racine, true); break;
@@ -2008,7 +2153,8 @@ Visuel visuelDe(Action a) {
     case AGRANDIR: return {Icone::Agrandir, Teinte::Action};
     case F11: return {Icone::Plein, Teinte::Action};
     case SORTIR_F11: return {Icone::Sortir, Teinte::Action};
-    case FERMER: return {Icone::Fermer, Teinte::Cran1};  // 1er cran : clair
+    case FERMER:
+    case FERMER_ONGLET: return {Icone::Fermer, Teinte::Cran1};  // 1er cran : clair
     case FORCER: return {Icone::Fermer, Teinte::Cran2};  // 2e cran : même icône, foncée
     case REDUIRE: return {Icone::Reduire, Teinte::Action};
     case RESTAURER:
@@ -2268,6 +2414,7 @@ LookBulle lookBulle(const Plan& p) {
     case F11: return {"plein-ecran", "Plein écran", 0};
     case SORTIR_F11: return {"sortir-plein-ecran", "Fenêtré", 0};
     case FERMER: return {"fermer", "Fermer", 0};
+    case FERMER_ONGLET: return {"fermer", "Fermer l'onglet", 0};
     case FORCER: return {"forcer", "Forcer", 2};
     case OUVRIR: return {"rouvrir", "Rouvrir", 0};
     case TOUCHES: {
@@ -3126,6 +3273,25 @@ int testerRegles() {
   {
     // Fenêtre agrandie : glisser haut rend la taille d'avant (montrée sans être activée, le temps du test).
     ShowWindow(w, SW_SHOWMAXIMIZED);
+    {  // pincer un onglet ne ferme que lui
+      Contexte o = ctx("application", "msedge.exe");
+      o.onglet = reinterpret_cast<IUIAutomationElement*>(1);  // jamais appelé : planifier ne regarde que sa présence
+      verifier(planifier(Geste::Pincer, o, 2).a == FERMER_ONGLET, "onglet, pincer → fermer l'onglet seulement");
+      verifier(planifier(Geste::PincerFort, o, 2).a == FERMER_ONGLET, "onglet, 2e cran → fermer l'onglet, jamais forcer");
+      verifier(planifier(Geste::Bas, o, 2).a == RIEN, "onglet, glisser → rien (la barre d'onglets défile)");
+      verifier(planifier(Geste::Pincer, o, 3).a == RIEN, "onglet, pincer à 3 doigts → rien");
+      o.zone = "barre de titre";
+      verifier(planifier(Geste::Pincer, o, 2).a == FERMER_ONGLET, "onglet dans une barre de titre, pincer → fermer l'onglet");
+      verifier(planifier(Geste::Bas, o, 2).a == REDUIRE, "onglet dans une barre de titre, glisser bas → réduire");
+      verifier(appliAOnglets("msedge.exe") && !appliAOnglets("winword.exe"), "onglets du ruban d'Office : pas concernés");
+      std::vector<Regle> x;
+      std::string e;
+      Reglages rg;
+      bool luOnglet = lireRegles(R"({"version":1,"reglages":{"fermer_onglet_seul":false},"regles":[]})", x, e, &rg);
+      Reglages absent;
+      luOnglet = luOnglet && lireRegles(R"({"version":1,"reglages":{},"regles":[]})", x, e, &absent);
+      verifier(luOnglet && !rg.ongletSeul && absent.ongletSeul, "réglage fermer_onglet_seul : lu, et activé s'il est absent");
+    }
     verifier(planifier(Geste::Haut, ctx("barre de titre", "notepad.exe"), 2).a == RESTAURER,
              "titre, glisser haut sur une fenêtre agrandie → taille d'avant");
     ShowWindow(w, SW_HIDE);
@@ -3948,7 +4114,7 @@ void terminer(const char* raison) {
   g_stats.gestes[std::string(nomGeste(g_s.candidat)) + " · " + g_s.ctx.zone]++;
   g_stats.nbGestes++;
 
-  if (g_s.ctx.el) g_s.ctx.el->Release();
+  g_s.ctx.liberer();
   g_s = Suivi{};
   if (titre) {
     // L'inertie du défilement continue un instant : le bouclier reste 400 ms, puis se retire.
@@ -4052,7 +4218,7 @@ void surTrame(std::vector<Contact>& actifs) {
                         " (par " + g_s.ctx.trouveePar + ")";
     ecrire("● %zu doigts posés · zone : %s · %s%s%s%s%s\n", actifs.size(), g_s.ctx.zone.c_str(), g_s.ctx.exe.c_str(),
            g_s.ctx.element.empty() ? "" : " · ", g_s.ctx.element.c_str(), cible.c_str(),
-           g_s.capture ? " · encadré « Geste » des réglages : décrit, pas exécuté" : "");
+           g_s.capture ? " · encadré « Geste » des réglages : décrit, pas exécuté" : g_s.ctx.onglet ? " · sur un onglet" : "");
     SetTimer(g_hwnd, MINUTEUR_RELACHE, DELAI_RELACHE_MS, nullptr);
     return;
   }
@@ -4111,6 +4277,12 @@ void surTrame(std::vector<Contact>& actifs) {
     g_s.candidat = c;
     if (c == Geste::Aucun) ecrire("    … retour au neutre : relâcher maintenant annule\n");
     else ecrire("    … %s (relâcher pour valider) · écart %.3f\n", nomGeste(c), d);
+  }
+  // Un pincement commence sur un onglet : le bouclier arrête le zoom que Windows en ferait. Glisser reste un défilement.
+  if (g_s.ctx.onglet && !g_s.ctx.ongletVise && (c == Geste::Pincer || c == Geste::PincerFort) &&
+      planifier(c, g_s.ctx, g_s.doigtsMax).a == FERMER_ONGLET) {
+    g_s.ctx.ongletVise = true;
+    bouclier(true);
   }
   majPointeur();  // aussi quand seul le nombre de doigts change : le plan peut devenir « annulé »
 }
@@ -4759,7 +4931,7 @@ void majIcone() {
 void annulerGesteEnCours() {
   if (g_hwnd) KillTimer(g_hwnd, MINUTEUR_RELACHE);
   if (g_s.actif) {
-    if (g_s.ctx.el) g_s.ctx.el->Release();
+    g_s.ctx.liberer();
     g_s = Suivi{};
   }
   bouclier(false);
@@ -5347,7 +5519,7 @@ int testerBulle() {
   g_hwnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
   auto plan = [](Action a, const char* v = "") { Plan p; p.a = a; p.valeur = v; return p; };
   const Plan plans[] = {plan(AGRANDIR), plan(RESTAURER), plan(REDUIRE), plan(GAUCHE), plan(DROITE), plan(F11),
-                        plan(SORTIR_F11), plan(FERMER), plan(FORCER), plan(OUVRIR), plan(TOUCHES, "Ctrl+Maj+T"),
+                        plan(SORTIR_F11), plan(FERMER), plan(FERMER_ONGLET), plan(FORCER), plan(OUVRIR), plan(TOUCHES, "Ctrl+Maj+T"),
                         plan(LANCER), plan(RIEN)};
   std::vector<std::pair<std::vector<BYTE>, SIZE>> captures;
   g_capturesBulle = &captures;
@@ -5695,6 +5867,59 @@ int main(int argc, char** argv) {
       return testerBulle();
     } else if (!strcmp(argv[i], "--test-regles")) {
       return testerRegles();
+    } else if (!strcmp(argv[i], "--sonde-onglet") && i + 2 < argc) {
+      // --sonde-onglet x y [fermer] : ce que pincer ferait à cet endroit de l'écran ; « fermer » le fait vraiment, sur un onglet seulement.
+      SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+      CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+      CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation),
+                       reinterpret_cast<void**>(&g_uia));
+      POINT avant{};
+      GetCursorPos(&avant);
+      SetCursorPos(atoi(argv[i + 1]), atoi(argv[i + 2]));
+      Sleep(400);  // le survol fait apparaître le bouton Fermer de l'onglet, comme avec un vrai pointeur
+      resoudreContexte().liberer();  // le premier appel ouvre UI Automation : mesuré à part
+      double t0 = maintenantMs();
+      Contexte c = resoudreContexte();
+      double ms = maintenantMs() - t0;
+      g_opt.agir = i + 3 < argc && !strcmp(argv[i + 3], "fermer") && planifier(Geste::Pincer, c, 2).a == FERMER_ONGLET;  // jamais une fenêtre entière
+      printf("%s · %s · hit %lld · onglet : %s · contexte en %.1f ms\n", c.exe.c_str(), c.zone.c_str(), (long long)c.hit,
+             c.onglet ? "oui" : "non", ms);
+      printf("pincer → %s\n", planifier(Geste::Pincer, c, 2).quoi.c_str());
+      if (g_opt.agir) {  // un pincement entier, trame par trame, comme le pavé l'enverrait
+        g_reglages.affichage = "aucun";
+        g_crochetPret = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        CreateThread(nullptr, 0, filCrochet, nullptr, 0, &g_filCrochet);
+        WaitForSingleObject(g_crochetPret, 2000);
+        auto trame = [](double ecart) {
+          std::vector<Contact> t;
+          if (ecart > 0) t = {{1, 0.5 - ecart / 2, 0.3}, {2, 0.5 + ecart / 2, 0.3}};
+          surTrame(t);
+          Sleep(15);
+        };
+        trame(0.40), trame(0.40);
+        bool avantPincer = g_bouclierPose;
+        for (double e = 0.36; e > 0.16; e -= 0.04) trame(e);
+        Sleep(60);
+        bool pendant = g_bouclierPose;
+        INPUT m{};
+        m.type = INPUT_MOUSE;
+        m.mi.dwFlags = MOUSEEVENTF_WHEEL;
+        m.mi.mouseData = WHEEL_DELTA;
+        LONG b0 = g_molBloquee;
+        SendInput(1, &m, sizeof m);
+        Sleep(60);
+        LONG bloquee = g_molBloquee - b0;
+        trame(0);
+        Sleep(120);
+        bouclier(false);
+        Sleep(60);
+        printf("bouclier : %s doigts posés, %s en pinçant, molette bloquée %ld, %s à la fin\n", avantPincer ? "posé" : "absent",
+               pendant ? "posé" : "ABSENT", bloquee, g_bouclierPose ? "ENCORE POSÉ" : "retiré");
+      }
+      Sleep(150);
+      SetCursorPos(avant.x, avant.y);
+      c.liberer();
+      return 0;
     } else if (!strcmp(argv[i], "--test-echelle")) {
       SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
       return testerEchelle();
@@ -5717,6 +5942,7 @@ int main(int argc, char** argv) {
              "  --test-bulle     dessine bulles.png (bulle d'action, clair et sombre) puis la montre près du pointeur\n"
              "  --test-regles    vérifie que regles.json refait les gestes du MVP, la priorité et les erreurs\n"
              "  --test-echelle   vérifie glisser haut/bas et la détection du plein écran sur une fenêtre de test\n"
+             "  --sonde-onglet x y [fermer]  dit si un onglet est vu à ce point de l'écran ; « fermer » ferme cet onglet\n"
              "  --sonde appli.exe  montre où le prototype voit une barre de titre dans cette application\n"
              "  --rejouer-trace trace_pincements.csv  dit ce que la règle actuelle fait de chaque pincement enregistré\n");
       return 0;
